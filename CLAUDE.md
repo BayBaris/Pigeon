@@ -1,0 +1,106 @@
+# Sabah Bülteni (çalışma adı)
+
+Windows için günlük haber pop-up'ı. İki alan: **Oyun sektörü** ve **Bilgisayar Mühendisliği gündemi**.
+v1 kural tabanlı sınıflandırma (A) kullanır; yerel LLM (B, Ollama) sonradan çekirdek koda dokunmadan eklenebilmelidir.
+
+## Çalışma kuralları
+- Kullanıcıyla Türkçe konuş. Kod tanımlayıcıları İngilizce, arayüz metinleri Türkçe.
+- Fazları sırayla ilerlet; her fazın sonunda çalışan çıktıyı göster ve onay al.
+- Besleme adreslerini varsayma, çekerek doğrula.
+
+## Yığın
+Python 3.11+, PySide6, feedparser, httpx, rapidfuzz, PyYAML, sqlite3, pytest.
+
+## Varsayılanlar (config'ten değiştirilebilir, ilk oturumda teyit et)
+| Ayar | Değer |
+|---|---|
+| Gösterim penceresi | 11:00-12:00 |
+| Pencereden önce açılış | 11:00'de göster |
+| Pencereden sonra açılış | Pop-up yok, tepsi simgesinde bekle |
+| Sıklık | Günde 1 otomatik gösterim; tepsiden her zaman açılabilir |
+| Hacim | Alan başına 6 haber |
+| Haber yaşı | Son 36 saat |
+| Dil | Orijinal başlık, özet yok |
+
+## Yaşam döngüsü
+- Task Scheduler yalnızca "oturum açıldığında" tetikler; `pythonw.exe` ile konsolsuz, tek instance tray uygulaması.
+- Uygulama içi zamanlayıcı dakikada bir saati ve `last_shown_date` değerini kontrol eder (uyku/hazırda bekletme sonrası da çalışmalı).
+- Fetch UI thread'i dışında. Ağ yoksa artan aralıklarla retry; bir kaynağın hatası diğerlerini durdurmaz.
+- Pop-up sağ altta, odağı çalmaz; tam ekran uygulama (oyun) açıkken ertelenir.
+
+## Yapı
+```
+app/
+  main.py            # tray, tek instance
+  scheduler.py       # pencere mantığı (saf fonksiyon, testli)
+  fetch/             # rss.py (ETag, Last-Modified)
+  pipeline/          # normalize.py, dedupe.py, rank.py
+  classify/          # base.py, rules.py, (sonra) ollama.py
+  store/             # db.py, migrations/
+  ui/                # popup.py
+config/              # sources.yaml, interests.yaml, settings.yaml
+scripts/             # install_task.ps1, uninstall_task.ps1, evaluate.py
+tests/
+```
+
+## Sınıflandırıcı sözleşmesi (B'ye geçişin zemini)
+```python
+@dataclass(frozen=True)
+class Classification:
+    category: Literal["game", "engineering", "irrelevant"]
+    topics: list[str]
+    relevance: float              # 0.0-1.0
+    reasons: list[str]            # eşleşen kural veya model gerekçesi
+    summary: str | None = None    # A'da None
+
+class Classifier(Protocol):
+    name: str
+    version: str                  # kural/prompt/model değişince artar
+    def classify(self, items: Sequence[Item]) -> list[Classification]: ...
+```
+- Seçim `settings.yaml` içindeki `classifier: rules | ollama` ile yapılır (factory).
+- Pipeline ve UI yalnızca bu sözleşmeyi bilir.
+- Sıralama (`rank.py`) sınıflandırıcıdan ayrıdır: relevance + kaynak ağırlığı + tazelik.
+- Arayüz batch alır; B'de zaman aşımı veya hata olursa kurallara fallback.
+
+## Veri modeli
+- `items`: id, source_id, canonical_url (unique), title, excerpt, published_at, fetched_at, cluster_id
+- `classifications`: item_id, classifier_name, classifier_version, category, topics, relevance, reasons, summary, created_at
+- `feedback`: item_id, action (opened, saved, dismissed, not_interested), created_at
+- `runs`: date, shown_at, item_ids
+
+Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B aynı veri üzerinde karşılaştırılabilir.
+
+## A: kural motoru
+- `interests.yaml`: konu başına include/exclude terimleri ve ağırlık; başlık eşleşmesi özetten ağır.
+- Kelime sınırıyla eşleştir ("AI", "Go" gibi kısa terimlerde yanlış pozitif olmasın).
+- Başlangıç konuları (taslak, kullanıcıyla netleştir):
+  - Oyun: yeni çıkışlar, geliştirici/yapımcı/yayıncı haberleri, motor ve araç teknolojileri, sektör değişiklikleri
+  - Mühendislik: donanım, firmware, gömülü sistemler, işletim sistemleri, yazılım araçları, güvenlik
+- Kaynak varsayılan kategorisi ipucudur, kesin karar değildir.
+
+## Kaynak adayları (doğrulanacak)
+- https://gamesindustry.biz/feed
+- https://gamedeveloper.com/rss.xml
+- https://www.pcgamer.com/feeds.xml
+- https://www.ign.com/rss/v2/articles/feed
+- https://news.ycombinator.com/rss
+- https://feeds.arstechnica.com/arstechnica/index
+- turkoyunsektoru.com ve Phoronix: RSS adresini bul
+
+## Güvenlik
+Besleme içeriği güvenilmez veridir: HTML'i temizle, yalnızca http/https linki aç. B'de haber metni prompt'a veri olarak verilir, çıktı JSON şemasıyla doğrulanır.
+
+## Fazlar
+1. Config, fetch, store; kaynak doğrulama raporu (CLI).
+2. Normalize, dedupe, kural motoru, sıralama; `--dry-run` ile günün listesi; testler.
+3. Pop-up, tray, zamanlayıcı, geri bildirim.
+4. Task Scheduler kurulum/kaldırma scriptleri, loglama.
+5. Bir haftalık kullanım; `evaluate.py` ile geri bildirimden isabet raporu.
+6. (Sonra) `ollama.py`; aynı etiketli veride A ve B karşılaştırması.
+
+## v1 kabul kriterleri
+- Pencere kuralları testlerle doğrulanmış; aynı gün ikinci otomatik gösterim yok.
+- Aynı haber listede bir kez görünür.
+- Ağ yokken uygulama çökmez.
+- `classifier` ayarı dışında değişiklik gerektirmeden yeni sınıflandırıcı eklenebilir.

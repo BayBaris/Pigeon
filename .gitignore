@@ -1,0 +1,42 @@
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.eggs/
+build/
+dist/
+
+# Virtual environments
+.venv/
+venv/
+env/
+
+# Test and tool caches
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# App data (fetched content belongs to publishers)
+*.db
+*.sqlite3
+*.db-journal
+*.db-wal
+*.db-shm
+data/
+logs/
+*.log
+
+# Personal settings
+config/*.local.yaml
+.env
+
+# Editor and OS
+.vscode/
+.idea/
+Thumbs.db
+desktop.ini
+
+# Claude Code local settings
+.claude/settings.local.json
