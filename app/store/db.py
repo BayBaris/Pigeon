@@ -1,0 +1,205 @@
+"""SQLite deposu: şemayı günceller, haberleri ve kaynak durumunu okur ve yazar."""
+
+from __future__ import annotations
+
+import os
+import re
+import sqlite3
+from collections.abc import Iterable
+from dataclasses import dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+from typing import Literal
+
+from app.models import FetchedEntry, Item
+
+MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
+DB_FILE_NAME = "pigeon.db"
+
+FetchStatus = Literal["ok", "not_modified", "error"]
+
+_MIGRATION_NAME = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
+
+
+class MigrationError(RuntimeError):
+    """Migration dosyaları eksik, sırasız ya da uygulanamadı."""
+
+
+@dataclass(frozen=True)
+class SourceState:
+    """Bir kaynağın son çekiminden kalan koşullu istek bilgisi ve hata sayacı."""
+
+    source_id: str
+    etag: str | None = None
+    last_modified: str | None = None
+    last_fetched_at: datetime | None = None
+    last_status: FetchStatus | None = None
+    last_error: str | None = None
+    consecutive_failures: int = 0
+
+
+def default_data_dir() -> Path:
+    """PIGEON_DATA_DIR verilmişse onu, yoksa %LOCALAPPDATA%\\Pigeon klasörünü döndürür."""
+    override = os.environ.get("PIGEON_DATA_DIR")
+    if override:
+        return Path(override)
+    local = os.environ.get("LOCALAPPDATA")
+    base = Path(local) if local else Path.home() / "AppData" / "Local"
+    return base / "Pigeon"
+
+
+class Database:
+    def __init__(self, path: Path | None = None, migrations_dir: Path = MIGRATIONS_DIR) -> None:
+        if path is None:
+            path = default_data_dir() / DB_FILE_NAME
+        path.parent.mkdir(parents=True, exist_ok=True)
+        self.path = path
+        self._conn = sqlite3.connect(path)
+        self._conn.row_factory = sqlite3.Row
+        self._conn.execute("PRAGMA foreign_keys = ON")
+        self._conn.execute("PRAGMA journal_mode = WAL")
+        try:
+            migrate(self._conn, migrations_dir)
+        except Exception:
+            self._conn.close()
+            raise
+
+    def close(self) -> None:
+        self._conn.close()
+
+    def __enter__(self) -> Database:
+        return self
+
+    def __exit__(self, *_: object) -> None:
+        self.close()
+
+    @property
+    def schema_version(self) -> int:
+        return self._conn.execute("PRAGMA user_version").fetchone()[0]
+
+    def add_entries(self, entries: Iterable[FetchedEntry]) -> int:
+        """Daha önce görülmemiş adresleri ekler; eklenen satır sayısını döndürür."""
+        rows = [
+            (
+                e.source_id,
+                e.canonical_url,
+                e.title,
+                e.excerpt,
+                _to_text(e.published_at) if e.published_at else None,
+                _to_text(e.fetched_at),
+            )
+            for e in entries
+        ]
+        with self._conn:
+            before = self._conn.total_changes
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO items"
+                " (source_id, canonical_url, title, excerpt, published_at, fetched_at)"
+                " VALUES (?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+            return self._conn.total_changes - before
+
+    def items_since(self, cutoff: datetime) -> list[Item]:
+        """Yayın zamanı (yoksa çekilme zamanı) cutoff'tan yeni haberleri, yeniden eskiye döndürür."""
+        rows = self._conn.execute(
+            "SELECT * FROM items WHERE COALESCE(published_at, fetched_at) >= ?"
+            " ORDER BY COALESCE(published_at, fetched_at) DESC, id DESC",
+            (_to_text(cutoff),),
+        ).fetchall()
+        return [_row_to_item(row) for row in rows]
+
+    def get_source_state(self, source_id: str) -> SourceState:
+        row = self._conn.execute(
+            "SELECT * FROM source_state WHERE source_id = ?", (source_id,)
+        ).fetchone()
+        if row is None:
+            return SourceState(source_id)
+        return SourceState(
+            source_id=row["source_id"],
+            etag=row["etag"],
+            last_modified=row["last_modified"],
+            last_fetched_at=_from_text(row["last_fetched_at"]),
+            last_status=row["last_status"],
+            last_error=row["last_error"],
+            consecutive_failures=row["consecutive_failures"],
+        )
+
+    def save_source_state(self, state: SourceState) -> None:
+        with self._conn:
+            self._conn.execute(
+                "INSERT INTO source_state"
+                " (source_id, etag, last_modified, last_fetched_at, last_status, last_error,"
+                "  consecutive_failures)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?)"
+                " ON CONFLICT (source_id) DO UPDATE SET"
+                "  etag = excluded.etag, last_modified = excluded.last_modified,"
+                "  last_fetched_at = excluded.last_fetched_at, last_status = excluded.last_status,"
+                "  last_error = excluded.last_error,"
+                "  consecutive_failures = excluded.consecutive_failures",
+                (
+                    state.source_id,
+                    state.etag,
+                    state.last_modified,
+                    _to_text(state.last_fetched_at) if state.last_fetched_at else None,
+                    state.last_status,
+                    state.last_error,
+                    state.consecutive_failures,
+                ),
+            )
+
+
+def migrate(conn: sqlite3.Connection, migrations_dir: Path = MIGRATIONS_DIR) -> int:
+    """Uygulanmamış migration'ları sırayla, her birini tek işlemde uygular; son sürümü döndürür."""
+    migrations = _load_migrations(migrations_dir)
+    current = conn.execute("PRAGMA user_version").fetchone()[0]
+    if current > len(migrations):
+        raise MigrationError(
+            f"Veritabanı sürümü {current}, bu uygulama en çok {len(migrations)} biliyor"
+        )
+
+    for version, script in migrations[current:]:
+        try:
+            conn.executescript(f"BEGIN;\n{script}\nPRAGMA user_version = {version};\nCOMMIT;")
+        except sqlite3.Error as exc:
+            if conn.in_transaction:
+                conn.rollback()
+            raise MigrationError(f"{version:03d} numaralı migration uygulanamadı: {exc}") from exc
+    return len(migrations)
+
+
+def _load_migrations(migrations_dir: Path) -> list[tuple[int, str]]:
+    found: list[tuple[int, str]] = []
+    for path in sorted(migrations_dir.glob("*.sql")):
+        match = _MIGRATION_NAME.match(path.name)
+        if not match:
+            raise MigrationError(f"Migration adı NNN_ad.sql biçiminde olmalı: {path.name}")
+        found.append((int(match[1]), path.read_text(encoding="utf-8")))
+
+    expected = list(range(1, len(found) + 1))
+    if [version for version, _ in found] != expected:
+        raise MigrationError("Migration numaraları 001'den başlayıp boşluksuz artmalı")
+    return found
+
+
+def _to_text(moment: datetime) -> str:
+    if moment.tzinfo is None:
+        raise ValueError("Saat dilimi olmayan zaman saklanamaz")
+    return moment.astimezone(UTC).isoformat(timespec="seconds")
+
+
+def _from_text(text: str | None) -> datetime | None:
+    return datetime.fromisoformat(text) if text else None
+
+
+def _row_to_item(row: sqlite3.Row) -> Item:
+    return Item(
+        id=row["id"],
+        source_id=row["source_id"],
+        canonical_url=row["canonical_url"],
+        title=row["title"],
+        excerpt=row["excerpt"],
+        published_at=_from_text(row["published_at"]),
+        fetched_at=_from_text(row["fetched_at"]),
+        cluster_id=row["cluster_id"],
+    )

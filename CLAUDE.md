@@ -65,9 +65,12 @@ class Classifier(Protocol):
 
 ## Veri modeli
 - `items`: id, source_id, canonical_url (unique), title, excerpt, published_at, fetched_at, cluster_id
-- `classifications`: item_id, classifier_name, classifier_version, category, topics, relevance, reasons, summary, created_at
-- `feedback`: item_id, action (opened, saved, dismissed, not_interested), created_at
-- `runs`: date, shown_at, item_ids
+- `classifications`: id, item_id, classifier_name, classifier_version, category, topics, relevance, reasons, summary, created_at; (item_id, classifier_name, classifier_version) unique
+- `feedback`: id, item_id, action (opened, saved, dismissed, not_interested), created_at
+- `runs`: id, date, trigger (auto, manual), shown_at, item_ids
+- `source_state`: source_id, etag, last_modified, last_fetched_at, last_status, last_error, consecutive_failures
+
+Veritabanı `%LOCALAPPDATA%\Pigeon\pigeon.db` (geliştirmede `PIGEON_DATA_DIR` ile değişir). Zamanlar ISO 8601 UTC metin, listeler JSON metin. Şema `app/store/migrations/NNN_ad.sql` dosyalarıyla ve `PRAGMA user_version` ile ilerler.
 
 Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B aynı veri üzerinde karşılaştırılabilir.
 

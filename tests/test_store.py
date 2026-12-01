@@ -1,0 +1,174 @@
+import sqlite3
+from datetime import UTC, datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+from app.models import FetchedEntry
+from app.store.db import (
+    MIGRATIONS_DIR,
+    Database,
+    MigrationError,
+    SourceState,
+    default_data_dir,
+)
+
+NOW = datetime(2026, 12, 1, 9, 0, tzinfo=UTC)
+
+
+def entry(url: str, published_at: datetime | None = NOW, **fields) -> FetchedEntry:
+    values = {
+        "source_id": "example",
+        "canonical_url": url,
+        "title": "Başlık",
+        "excerpt": None,
+        "published_at": published_at,
+        "fetched_at": NOW,
+    }
+    return FetchedEntry(**(values | fields))
+
+
+@pytest.fixture
+def db(tmp_path):
+    with Database(tmp_path / "pigeon.db") as database:
+        yield database
+
+
+def migrations(tmp_path: Path, *scripts: str) -> Path:
+    directory = tmp_path / "migrations"
+    directory.mkdir()
+    for number, script in enumerate(scripts, start=1):
+        (directory / f"{number:03d}_step.sql").write_text(script, encoding="utf-8")
+    return directory
+
+
+def testFreshDatabaseReachesLatestVersion(db):
+    assert db.schema_version == len(list(MIGRATIONS_DIR.glob("*.sql")))
+
+
+def testReopeningDoesNotRerunMigrations(tmp_path):
+    path = tmp_path / "pigeon.db"
+    Database(path).close()
+
+    with Database(path) as reopened:
+        assert reopened.schema_version >= 1
+
+
+def testFailedMigrationRollsBack(tmp_path):
+    directory = migrations(
+        tmp_path,
+        "CREATE TABLE first (id INTEGER);",
+        "CREATE TABLE second (id INTEGER); INSERT INTO missing VALUES (1);",
+    )
+    path = tmp_path / "pigeon.db"
+
+    with pytest.raises(MigrationError, match="002"):
+        Database(path, directory)
+
+    conn = sqlite3.connect(path)
+    tables = {row[0] for row in conn.execute("SELECT name FROM sqlite_master WHERE type = 'table'")}
+    version = conn.execute("PRAGMA user_version").fetchone()[0]
+    conn.close()
+    assert version == 1
+    assert tables == {"first"}
+
+
+def testGapInMigrationNumbersIsRejected(tmp_path):
+    directory = migrations(tmp_path, "SELECT 1;")
+    (directory / "003_later.sql").write_text("SELECT 1;", encoding="utf-8")
+
+    with pytest.raises(MigrationError, match="boşluksuz"):
+        Database(tmp_path / "pigeon.db", directory)
+
+
+def testNewerDatabaseIsRefused(tmp_path):
+    path = tmp_path / "pigeon.db"
+    conn = sqlite3.connect(path)
+    conn.execute("PRAGMA user_version = 99")
+    conn.close()
+
+    with pytest.raises(MigrationError, match="99"):
+        Database(path)
+
+
+def testSameUrlIsStoredOnce(db):
+    assert db.add_entries([entry("https://a.example/1"), entry("https://a.example/2")]) == 2
+    assert db.add_entries([entry("https://a.example/1", title="Yeni başlık")]) == 0
+
+    titles = [item.title for item in db.items_since(NOW - timedelta(days=1))]
+    assert titles.count("Başlık") == 2
+
+
+def testItemsSinceUsesFetchTimeWithoutDate(db):
+    db.add_entries([
+        entry("https://a.example/old", published_at=NOW - timedelta(hours=40)),
+        entry("https://a.example/new", published_at=NOW - timedelta(hours=2)),
+        entry("https://a.example/undated", published_at=None),
+    ])
+
+    urls = [item.canonical_url for item in db.items_since(NOW - timedelta(hours=36))]
+
+    assert urls == ["https://a.example/undated", "https://a.example/new"]
+
+
+def testOffsetTimesAreStoredAsUtc(db):
+    istanbul = timezone(timedelta(hours=3))
+    db.add_entries([entry("https://a.example/1", published_at=datetime(2026, 12, 1, 12, 0, tzinfo=istanbul))])
+
+    [item] = db.items_since(NOW - timedelta(hours=1))
+
+    assert item.published_at == NOW
+    assert item.published_at.utcoffset() == timedelta(0)
+
+
+def testNaiveTimeIsRejected(db):
+    with pytest.raises(ValueError, match="Saat dilimi"):
+        db.add_entries([entry("https://a.example/1", published_at=datetime(2026, 12, 1, 9, 0))])
+
+
+def testUnknownSourceHasEmptyState(db):
+    assert db.get_source_state("never-fetched") == SourceState("never-fetched")
+
+
+def testSourceStateRoundTrips(db):
+    first = SourceState("example", etag='"abc"', last_fetched_at=NOW, last_status="ok")
+    second = SourceState(
+        "example",
+        etag='"abc"',
+        last_modified="Tue, 01 Dec 2026 08:00:00 GMT",
+        last_fetched_at=NOW + timedelta(hours=1),
+        last_status="error",
+        last_error="zaman aşımı",
+        consecutive_failures=2,
+    )
+
+    db.save_source_state(first)
+    db.save_source_state(second)
+
+    assert db.get_source_state("example") == second
+
+
+def testClassificationIsNeverOverwritten(db):
+    db.add_entries([entry("https://a.example/1")])
+    conn = sqlite3.connect(db.path)
+    insert = (
+        "INSERT INTO classifications (item_id, classifier_name, classifier_version, category,"
+        " topics, relevance, reasons, created_at) VALUES (1, 'rules', '1', 'game', '[]', 0.5, '[]', 'x')"
+    )
+    conn.execute(insert)
+    conn.commit()
+
+    with pytest.raises(sqlite3.IntegrityError):
+        conn.execute(insert)
+    conn.close()
+
+
+def testDataDirOverrideWins(monkeypatch, tmp_path):
+    monkeypatch.setenv("PIGEON_DATA_DIR", str(tmp_path))
+    assert default_data_dir() == tmp_path
+
+
+def testDataDirDefaultsToLocalAppData(monkeypatch, tmp_path):
+    monkeypatch.delenv("PIGEON_DATA_DIR", raising=False)
+    monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
+    assert default_data_dir() == tmp_path / "Pigeon"
