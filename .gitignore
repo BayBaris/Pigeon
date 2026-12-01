@@ -6,19 +6,19 @@ __pycache__/
 build/
 dist/
 
-# Virtual environments
+# Sanal ortam
 .venv/
 venv/
 env/
 
-# Test and tool caches
+# Test ve araç önbellekleri
 .pytest_cache/
 .coverage
 htmlcov/
 .mypy_cache/
 .ruff_cache/
 
-# App data (fetched content belongs to publishers)
+# Uygulama verisi (çekilen içerik yayıncılara ait, depoya girmez)
 *.db
 *.sqlite3
 *.db-journal
@@ -28,15 +28,15 @@ data/
 logs/
 *.log
 
-# Personal settings
+# Kişisel ayar dosyaları
 config/*.local.yaml
 .env
 
-# Editor and OS
+# Editör ve işletim sistemi
 .vscode/
 .idea/
 Thumbs.db
 desktop.ini
 
-# Claude Code local settings
+# Claude Code yerel ayarı
 .claude/settings.local.json

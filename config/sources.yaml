@@ -1,0 +1,33 @@
+# category kaynağın varsayılan alanıdır (game ya da engineering); sınıflandırıcı için ipucudur.
+# weight sıralamada kaynağın ağırlığıdır.
+
+sources:
+  - id: gamesindustry
+    name: GamesIndustry.biz
+    url: https://gamesindustry.biz/feed
+    category: game
+
+  - id: gamedeveloper
+    name: Game Developer
+    url: https://gamedeveloper.com/rss.xml
+    category: game
+
+  - id: pcgamer
+    name: PC Gamer
+    url: https://www.pcgamer.com/feeds.xml
+    category: game
+
+  - id: ign
+    name: IGN
+    url: https://www.ign.com/rss/v2/articles/feed
+    category: game
+
+  - id: hackernews
+    name: Hacker News
+    url: https://news.ycombinator.com/rss
+    category: engineering
+
+  - id: arstechnica
+    name: Ars Technica
+    url: https://feeds.arstechnica.com/arstechnica/index
+    category: engineering

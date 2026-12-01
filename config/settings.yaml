@@ -1,0 +1,18 @@
+# Paylaşılan varsayılanlar. Kişisel değişiklikleri settings.local.yaml dosyasına yaz;
+# o dosya yalnız değiştirdiğin anahtarları içerebilir ve depoya girmez.
+
+classifier: rules
+
+display_window:
+  start: "11:00"
+  end: "12:00"
+
+# Oturum pencereden sonra açılırsa: tray (pop-up yok, tepside bekle) ya da show.
+after_window: tray
+
+items_per_category: 6
+max_age_hours: 36
+
+fetch:
+  timeout_seconds: 15
+  retry_delays_seconds: [60, 300, 900]
