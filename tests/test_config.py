@@ -37,7 +37,7 @@ def testShippedConfigLoads():
 
     assert settings.window_start == time(11, 0)
     assert settings.items_per_category == 6
-    assert {s.category for s in sources} == {"game", "engineering"}
+    assert {s.category for s in sources} == {"game", "engineering", "ai"}
 
 
 def testLocalFileOverridesOnlyItsKeys(tmp_path):

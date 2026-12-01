@@ -13,8 +13,8 @@ import yaml
 
 CONFIG_DIR = Path(__file__).resolve().parent.parent / "config"
 
-Category = Literal["game", "engineering"]
-CATEGORIES: tuple[Category, ...] = ("game", "engineering")
+Category = Literal["game", "engineering", "ai"]
+CATEGORIES: tuple[Category, ...] = ("game", "engineering", "ai")
 AfterWindow = Literal["tray", "show"]
 
 _SOURCE_ID = re.compile(r"^[a-z0-9][a-z0-9_-]*$")

@@ -1,6 +1,6 @@
 # Sabah Bülteni (çalışma adı)
 
-Windows için günlük haber pop-up'ı. İki alan: **Oyun sektörü** ve **Bilgisayar Mühendisliği gündemi**.
+Windows için günlük haber pop-up'ı. Üç alan: **Oyun sektörü**, **Bilgisayar Mühendisliği gündemi** ve **Yapay zekâ** (araçlar, eklentiler, yükselen repolar).
 v1 kural tabanlı sınıflandırma (A) kullanır; yerel LLM (B, Ollama) sonradan çekirdek koda dokunmadan eklenebilmelidir.
 
 ## Çalışma kuralları
@@ -47,7 +47,7 @@ tests/
 ```python
 @dataclass(frozen=True)
 class Classification:
-    category: Literal["game", "engineering", "irrelevant"]
+    category: Literal["game", "engineering", "ai", "irrelevant"]
     topics: list[str]
     relevance: float              # 0.0-1.0
     reasons: list[str]            # eşleşen kural veya model gerekçesi
@@ -77,9 +77,11 @@ Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B ayn
 ## A: kural motoru
 - `interests.yaml`: konu başına include/exclude terimleri ve ağırlık; başlık eşleşmesi özetten ağır.
 - Kelime sınırıyla eşleştir ("AI", "Go" gibi kısa terimlerde yanlış pozitif olmasın).
-- Başlangıç konuları (taslak, kullanıcıyla netleştir):
-  - Oyun: yeni çıkışlar, geliştirici/yapımcı/yayıncı haberleri, motor ve araç teknolojileri, sektör değişiklikleri
+- Konular (kullanıcıyla netleştirildi):
+  - Oyun: yeni çıkışlar, geliştirici/yapımcı/yayıncı haberleri, motor ve araç teknolojileri (oyun motorları öncelikli, yüksek ağırlık), sektör değişiklikleri. Oyun şirketlerinin değerleme, yatırım ve satın alma haberleri bu alandadır. Uyarlama, indirim ve rehber haberleri şimdilik elenmez.
   - Mühendislik: donanım, firmware, gömülü sistemler, işletim sistemleri, yazılım araçları, güvenlik
+  - Yapay zekâ: araçlara çıkan eklenti ve özellikler, yükselen repolar, model ve kütüphane duyuruları
+  - Dışarıda: kripto ve borsa. Finans terimleri yalnız oyun bağlamında geçiyorsa haber kalır.
 - Kaynak varsayılan kategorisi ipucudur, kesin karar değildir.
 
 ## Kaynaklar (2026-12-01'de `python -m app verify-sources` ile doğrulandı)
@@ -89,6 +91,7 @@ Güncel liste `config/sources.yaml`'dadır. Doğrulamada öğrenilenler:
 - Koşullu istek (304) desteklemeyenler: Game Developer (ETag verip yok sayıyor), PC Gamer ve Hacker News (doğrulayıcı başlık yok). Bunlar her çekimde baştan iner.
 - turkoyunsektoru seyrek yayımlıyor (haftada birkaç haber); 36 saat penceresinde çoğu gün boş kalır.
 - Hacker News'te özet her zaman "Comments"; sınıflandırma yalnız başlığa dayanmalı.
+- AI kaynakları: GitHub Trending (gayriresmî ayna, haberlerde tarih yok; tazelik çekilme zamanından), GitHub Changelog, Simon Willison, Hugging Face Blog (tüm arşivi veriyor, 36 saat filtresi eler), Latent Space. hnrss.org arama beslemesi 502 verdiği için alınmadı.
 
 ## Güvenlik
 Besleme içeriği güvenilmez veridir: HTML'i temizle, yalnızca http/https linki aç. B'de haber metni prompt'a veri olarak verilir, çıktı JSON şemasıyla doğrulanır.

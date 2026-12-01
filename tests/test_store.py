@@ -172,3 +172,38 @@ def testDataDirDefaultsToLocalAppData(monkeypatch, tmp_path):
     monkeypatch.delenv("PIGEON_DATA_DIR", raising=False)
     monkeypatch.setenv("LOCALAPPDATA", str(tmp_path))
     assert default_data_dir() == tmp_path / "Pigeon"
+
+
+def testAiCategoryIsAccepted(db):
+    db.add_entries([entry("https://a.example/1")])
+    conn = sqlite3.connect(db.path)
+    conn.execute(
+        "INSERT INTO classifications (item_id, classifier_name, classifier_version, category,"
+        " topics, relevance, reasons, created_at) VALUES (1, 'rules', '1', 'ai', '[]', 0.5, '[]', 'x')"
+    )
+    conn.commit()
+    conn.close()
+
+
+def testAiMigrationKeepsExistingRows(tmp_path):
+    staged = tmp_path / "migrations"
+    staged.mkdir()
+    (staged / "001_init.sql").write_text((MIGRATIONS_DIR / "001_init.sql").read_text(encoding="utf-8"), encoding="utf-8")
+    path = tmp_path / "pigeon.db"
+    with Database(path, staged) as old:
+        old.add_entries([entry("https://a.example/1")])
+    conn = sqlite3.connect(path)
+    conn.execute(
+        "INSERT INTO classifications (item_id, classifier_name, classifier_version, category,"
+        " topics, relevance, reasons, created_at) VALUES (1, 'rules', '1', 'game', '[\"x\"]', 0.5, '[]', 'x')"
+    )
+    conn.commit()
+    conn.close()
+
+    with Database(path):
+        pass
+
+    conn = sqlite3.connect(path)
+    rows = conn.execute("SELECT category, topics FROM classifications").fetchall()
+    conn.close()
+    assert rows == [("game", '["x"]')]

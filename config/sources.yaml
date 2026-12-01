@@ -1,4 +1,4 @@
-# category kaynağın varsayılan alanıdır (game ya da engineering); sınıflandırıcı için ipucudur.
+# category kaynağın varsayılan alanıdır (game, engineering ya da ai); sınıflandırıcı için ipucudur.
 # weight sıralamada kaynağın ağırlığıdır.
 
 sources:
@@ -41,3 +41,28 @@ sources:
     name: Phoronix
     url: https://www.phoronix.com/rss.php
     category: engineering
+
+  - id: githubtrending
+    name: GitHub Trending
+    url: https://mshibanami.github.io/GitHubTrendingRSS/daily/all.xml
+    category: ai
+
+  - id: githubchangelog
+    name: GitHub Changelog
+    url: https://github.blog/changelog/feed/
+    category: ai
+
+  - id: simonwillison
+    name: Simon Willison
+    url: https://simonwillison.net/atom/everything/
+    category: ai
+
+  - id: huggingface
+    name: Hugging Face Blog
+    url: https://huggingface.co/blog/feed.xml
+    category: ai
+
+  - id: latentspace
+    name: Latent Space
+    url: https://latent.space/feed
+    category: ai
