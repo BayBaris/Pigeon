@@ -48,9 +48,9 @@ tests/
 @dataclass(frozen=True)
 class Classification:
     category: Literal["game", "engineering", "ai", "irrelevant"]
-    topics: list[str]
+    topics: tuple[str, ...]
     relevance: float              # 0.0-1.0
-    reasons: list[str]            # eşleşen kural veya model gerekçesi
+    reasons: tuple[str, ...]      # eşleşen kural veya model gerekçesi
     summary: str | None = None    # A'da None
 
 class Classifier(Protocol):
@@ -58,7 +58,7 @@ class Classifier(Protocol):
     version: str                  # kural/prompt/model değişince artar
     def classify(self, items: Sequence[Item]) -> list[Classification]: ...
 ```
-- Seçim `settings.yaml` içindeki `classifier: rules | ollama` ile yapılır (factory).
+- Seçim `settings.yaml` içindeki `classifier: rules | ollama` ile yapılır. Factory `app.classify.<ad>` modülünü yükleyip `create(settings)` çağırır; yeni sınıflandırıcı için modül eklemek yeterlidir (`classify/base.py`).
 - Pipeline ve UI yalnızca bu sözleşmeyi bilir.
 - Sıralama (`rank.py`) sınıflandırıcıdan ayrıdır: relevance + kaynak ağırlığı + tazelik.
 - Arayüz batch alır; B'de zaman aşımı veya hata olursa kurallara fallback.

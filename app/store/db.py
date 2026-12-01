@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 import os
 import re
 import sqlite3
@@ -11,6 +12,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal
 
+from app.classify.base import Classification
 from app.models import FetchedEntry, Item
 
 MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
@@ -108,6 +110,73 @@ class Database:
             (_to_text(cutoff),),
         ).fetchall()
         return [_row_to_item(row) for row in rows]
+
+    def unclassified_items(self, cutoff: datetime, classifier_name: str, classifier_version: str) -> list[Item]:
+        """cutoff'tan yeni olup bu sınıflandırıcı sürümünün henüz görmediği haberler."""
+        rows = self._conn.execute(
+            "SELECT * FROM items WHERE COALESCE(published_at, fetched_at) >= ?"
+            " AND NOT EXISTS (SELECT 1 FROM classifications c WHERE c.item_id = items.id"
+            "  AND c.classifier_name = ? AND c.classifier_version = ?)"
+            " ORDER BY id",
+            (_to_text(cutoff), classifier_name, classifier_version),
+        ).fetchall()
+        return [_row_to_item(row) for row in rows]
+
+    def save_classifications(
+        self,
+        classifier_name: str,
+        classifier_version: str,
+        results: Iterable[tuple[int, Classification]],
+        created_at: datetime,
+    ) -> int:
+        """Sonuçları ekler; aynı haber ve sürüm için var olan satıra dokunmaz. Eklenen sayıyı döndürür."""
+        rows = [
+            (
+                item_id,
+                classifier_name,
+                classifier_version,
+                c.category,
+                json.dumps(list(c.topics), ensure_ascii=False),
+                c.relevance,
+                json.dumps(list(c.reasons), ensure_ascii=False),
+                c.summary,
+                _to_text(created_at),
+            )
+            for item_id, c in results
+        ]
+        with self._conn:
+            before = self._conn.total_changes
+            self._conn.executemany(
+                "INSERT OR IGNORE INTO classifications"
+                " (item_id, classifier_name, classifier_version, category, topics, relevance,"
+                "  reasons, summary, created_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                rows,
+            )
+            return self._conn.total_changes - before
+
+    def classifications_for(
+        self, item_ids: Iterable[int], classifier_name: str, classifier_version: str
+    ) -> dict[int, Classification]:
+        ids = list(item_ids)
+        if not ids:
+            return {}
+        placeholders = ", ".join("?" * len(ids))
+        rows = self._conn.execute(
+            f"SELECT * FROM classifications WHERE item_id IN ({placeholders})"
+            " AND classifier_name = ? AND classifier_version = ?",
+            (*ids, classifier_name, classifier_version),
+        ).fetchall()
+        return {
+            row["item_id"]: Classification(
+                category=row["category"],
+                topics=tuple(json.loads(row["topics"])),
+                relevance=row["relevance"],
+                reasons=tuple(json.loads(row["reasons"])),
+                summary=row["summary"],
+            )
+            for row in rows
+        }
 
     def get_source_state(self, source_id: str) -> SourceState:
         row = self._conn.execute(
