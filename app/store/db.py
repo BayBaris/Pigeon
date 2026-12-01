@@ -6,7 +6,7 @@ import json
 import os
 import re
 import sqlite3
-from collections.abc import Iterable
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -110,6 +110,14 @@ class Database:
             (_to_text(cutoff),),
         ).fetchall()
         return [_row_to_item(row) for row in rows]
+
+    def set_clusters(self, item_ids: Iterable[int], clusters: Mapping[int, int]) -> None:
+        """item_ids içindeki her haberin cluster_id'sini clusters'tan yazar; kümede olmayanı boşaltır."""
+        with self._conn:
+            self._conn.executemany(
+                "UPDATE items SET cluster_id = ? WHERE id = ?",
+                [(clusters.get(item_id), item_id) for item_id in item_ids],
+            )
 
     def unclassified_items(self, cutoff: datetime, classifier_name: str, classifier_version: str) -> list[Item]:
         """cutoff'tan yeni olup bu sınıflandırıcı sürümünün henüz görmediği haberler."""

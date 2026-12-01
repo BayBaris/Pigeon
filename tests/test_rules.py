@@ -84,7 +84,7 @@ def testSourceDecidesEqualScores(rules):
     assert "kaynak: techsite" in as_tech.reasons
 
 
-def testUnmatchedItemKeepsSourceCategoryWithLowRelevance(rules):
+def testUnmatchedItemGetsLowRelevance(rules):
     result = classify(rules, "Something unrelated", source="gamesite")
 
     assert result.category == "game"

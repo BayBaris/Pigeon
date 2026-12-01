@@ -9,7 +9,7 @@ v1 kural tabanlı sınıflandırma (A) kullanır; yerel LLM (B, Ollama) sonradan
 - Besleme adreslerini varsayma, çekerek doğrula.
 
 ## Yığın
-Python 3.11+, PySide6, feedparser, httpx, rapidfuzz, PyYAML, sqlite3, pytest.
+Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 
 ## Varsayılanlar (config'ten değiştirilebilir, ilk oturumda teyit et)
 | Ayar | Değer |
@@ -32,14 +32,17 @@ Python 3.11+, PySide6, feedparser, httpx, rapidfuzz, PyYAML, sqlite3, pytest.
 ```
 app/
   main.py            # tray, tek instance
+  cli.py             # python -m app: verify-sources, fetch (sonra run --dry-run)
+  config.py          # yaml yükleyici ve doğrulama
+  models.py          # FetchedEntry, Item
   scheduler.py       # pencere mantığı (saf fonksiyon, testli)
-  fetch/             # rss.py (ETag, Last-Modified)
+  fetch/             # rss.py (ETag, Last-Modified), verify.py (kaynak raporu)
   pipeline/          # normalize.py, dedupe.py, rank.py
   classify/          # base.py, rules.py, (sonra) ollama.py
   store/             # db.py, migrations/
   ui/                # popup.py
 config/              # sources.yaml, interests.yaml, settings.yaml
-scripts/             # install_task.ps1, uninstall_task.ps1, evaluate.py
+scripts/             # verify.ps1 (kapı), install_task.ps1, uninstall_task.ps1, evaluate.py
 tests/
 ```
 
@@ -61,6 +64,7 @@ class Classifier(Protocol):
 - Seçim `settings.yaml` içindeki `classifier: rules | ollama` ile yapılır. Factory `app.classify.<ad>` modülünü yükleyip `create(settings)` çağırır; yeni sınıflandırıcı için modül eklemek yeterlidir (`classify/base.py`).
 - Pipeline ve UI yalnızca bu sözleşmeyi bilir.
 - Sıralama (`rank.py`) sınıflandırıcıdan ayrıdır: relevance + kaynak ağırlığı + tazelik.
+- Dedupe (`dedupe.py`) farklı kaynaklardaki aynı olayı başlıktaki nadir kelimelerle kümeler: kelime ağırlığı günün haberleri üzerinden IDF, kelimeler ilk 6 harfe kısaltılır. Küme kimliği en küçük haber kimliğidir, `items.cluster_id`'ye yazılır. rapidfuzz denendi ve bırakıldı: aynı olayın başlıkları 53–62, ilgisiz indirim haberleri 55–69 puan aldı, eşik ayıramadı.
 - Arayüz batch alır; B'de zaman aşımı veya hata olursa kurallara fallback.
 
 ## Veri modeli

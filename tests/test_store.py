@@ -207,3 +207,29 @@ def testAiMigrationKeepsExistingRows(tmp_path):
     rows = conn.execute("SELECT category, topics FROM classifications").fetchall()
     conn.close()
     assert rows == [("game", '["x"]')]
+
+
+def testSetClustersWritesClusterIds(db):
+    db.add_entries([entry("https://a.example/1"), entry("https://a.example/2")])
+
+    db.set_clusters([1, 2], {1: 1, 2: 1})
+
+    assert {item.id: item.cluster_id for item in db.items_since(NOW - timedelta(days=1))} == {1: 1, 2: 1}
+
+
+def testSetClustersClearsItemsOutsideClusters(db):
+    db.add_entries([entry("https://a.example/1"), entry("https://a.example/2")])
+    db.set_clusters([1, 2], {1: 1, 2: 1})
+
+    db.set_clusters([1, 2], {})
+
+    assert {item.cluster_id for item in db.items_since(NOW - timedelta(days=1))} == {None}
+
+
+def testSetClustersLeavesOtherItemsAlone(db):
+    db.add_entries([entry("https://a.example/1"), entry("https://a.example/2")])
+    db.set_clusters([1, 2], {1: 1, 2: 1})
+
+    db.set_clusters([1], {})
+
+    assert {item.id: item.cluster_id for item in db.items_since(NOW - timedelta(days=1))} == {1: None, 2: 1}
