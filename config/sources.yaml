@@ -4,22 +4,27 @@
 sources:
   - id: gamesindustry
     name: GamesIndustry.biz
-    url: https://gamesindustry.biz/feed
+    url: https://www.gamesindustry.biz/feed
     category: game
 
   - id: gamedeveloper
     name: Game Developer
-    url: https://gamedeveloper.com/rss.xml
+    url: https://www.gamedeveloper.com/rss.xml
     category: game
 
   - id: pcgamer
     name: PC Gamer
-    url: https://www.pcgamer.com/feeds.xml
+    url: https://www.pcgamer.com/rss/
     category: game
 
   - id: ign
     name: IGN
     url: https://www.ign.com/rss/v2/articles/feed
+    category: game
+
+  - id: turkoyunsektoru
+    name: Türk Oyun Sektörü
+    url: https://www.turkoyunsektoru.com/feed
     category: game
 
   - id: hackernews
@@ -30,4 +35,9 @@ sources:
   - id: arstechnica
     name: Ars Technica
     url: https://feeds.arstechnica.com/arstechnica/index
+    category: engineering
+
+  - id: phoronix
+    name: Phoronix
+    url: https://www.phoronix.com/rss.php
     category: engineering

@@ -82,14 +82,13 @@ Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B ayn
   - Mühendislik: donanım, firmware, gömülü sistemler, işletim sistemleri, yazılım araçları, güvenlik
 - Kaynak varsayılan kategorisi ipucudur, kesin karar değildir.
 
-## Kaynak adayları (doğrulanacak)
-- https://gamesindustry.biz/feed
-- https://gamedeveloper.com/rss.xml
-- https://www.pcgamer.com/feeds.xml
-- https://www.ign.com/rss/v2/articles/feed
-- https://news.ycombinator.com/rss
-- https://feeds.arstechnica.com/arstechnica/index
-- turkoyunsektoru.com ve Phoronix: RSS adresini bul
+## Kaynaklar (2026-12-01'de `python -m app verify-sources` ile doğrulandı)
+Güncel liste `config/sources.yaml`'dadır. Doğrulamada öğrenilenler:
+- gamesindustry.biz ve gamedeveloper.com `www.` adresine yönlendiriyor; yaml'da son adres kullanılır.
+- PC Gamer'ın `feeds.xml` beslemesi tam metinli ve ~5,5 MB; aynı 50 haberi veren `/rss/` ~3,4 MB. Besleme boyut sınırı 10 MB.
+- Koşullu istek (304) desteklemeyenler: Game Developer (ETag verip yok sayıyor), PC Gamer ve Hacker News (doğrulayıcı başlık yok). Bunlar her çekimde baştan iner.
+- turkoyunsektoru seyrek yayımlıyor (haftada birkaç haber); 36 saat penceresinde çoğu gün boş kalır.
+- Hacker News'te özet her zaman "Comments"; sınıflandırma yalnız başlığa dayanmalı.
 
 ## Güvenlik
 Besleme içeriği güvenilmez veridir: HTML'i temizle, yalnızca http/https linki aç. B'de haber metni prompt'a veri olarak verilir, çıktı JSON şemasıyla doğrulanır.

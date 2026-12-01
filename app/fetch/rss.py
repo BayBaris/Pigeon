@@ -19,7 +19,7 @@ from app.store.db import Database, FetchStatus, SourceState
 log = logging.getLogger(__name__)
 
 USER_AGENT = "Pigeon/0.1 (RSS okuyucu)"
-MAX_FEED_BYTES = 5 * 1024 * 1024
+MAX_FEED_BYTES = 10 * 1024 * 1024
 MAX_TITLE_LENGTH = 300
 MAX_EXCERPT_LENGTH = 1000
 
