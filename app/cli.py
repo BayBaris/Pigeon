@@ -29,6 +29,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     run = commands.add_parser("run", help="günün listesini kurar ve basar")
     run.add_argument("--dry-run", action="store_true", help="gösterimi kaydetmez")
     run.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
+    preview = commands.add_parser("popup", help="günün listesini pop-up olarak önizler (kaydetmez)")
+    preview.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
+    preview.add_argument("--mode", choices=["panel", "compact"], help="açılış biçimi")
     args = parser.parse_args(argv)
 
     try:
@@ -44,6 +47,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         print(render_report(reports, settings.max_age_hours))
         return 0 if all(r.result.status == "ok" for r in reports if r.source.enabled) else 1
+
+    if args.command == "popup":
+        return _preview_popup(settings, sources, fetch=not args.no_fetch, mode=args.mode)
 
     if args.command == "run":
         now = datetime.now(UTC)
@@ -105,6 +111,24 @@ def render_fetch(results: Sequence[FetchResult]) -> str:
         for r in results
     ]
     return _table(header, rows)
+
+
+def _preview_popup(settings, sources, *, fetch: bool, mode: str | None) -> int:
+    from PySide6.QtWidgets import QApplication
+
+    from app.ui.popup import Popup, remember_mode, rows_from_digest, stored_mode
+
+    now = datetime.now(UTC)
+    with Database() as db:
+        digest = build_digest(db, settings, sources, now=now, fetch=fetch)
+    app = QApplication([])
+    popup = Popup(rows_from_digest(digest, now), now.astimezone(), mode or stored_mode())
+    popup.mode_changed.connect(remember_mode)
+    for name in ("opened", "saved", "not_interested"):
+        getattr(popup, name).connect(lambda item_id, name=name: print(f"{name}: {item_id}"))
+    popup.dismissed.connect(app.quit)
+    popup.show_at_corner()
+    return app.exec()
 
 
 SECTION_TITLES = {"game": "Oyun sektörü", "engineering": "Bilgisayar mühendisliği", "ai": "Yapay zekâ"}

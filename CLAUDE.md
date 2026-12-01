@@ -29,6 +29,7 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 - Pop-up sağ altta, odağı çalmaz; tam ekran uygulama (oyun) açıkken ertelenir.
 - Karar `scheduler.decide`: WAIT, SHOW, DEFER, SKIP, DONE. Yalnız `trigger = auto` gösterimler "bugün gösterildi" sayılır. Pencere içinde tam ekran yüzünden ertelenen gösterim, pencere bitse de tam ekran kapanınca yapılır.
 - Pop-up iki biçimli: sekmeli panel (varsayılan) ve küçük bildirim; biri diğerine geçirilebilir, son biçim hatırlanır.
+- Liste alan başına sabit 6 haber; açılan haber soluklaşır ama yerinde kalır, ⊘ ile kaldırılanın yerine yenisi gelmez. Yeni haber isteyen "Yenile"ye basar: çekip daha önce gösterilmemiş haberlerle listeyi yeniden kurar.
 
 ## Yapı
 ```
