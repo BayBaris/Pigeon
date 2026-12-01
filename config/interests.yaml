@@ -1,0 +1,111 @@
+# Kural motorunun konu ve terim listesi.
+#
+# Eşleşme kelime sınırıyla yapılır; "AI" said içinde, "Rust" rusty içinde bulunmaz.
+# 3 karakter ve daha kısa terimler büyük/küçük harfe duyarlıdır (AI, GPU, EA); uzunlar duyarsızdır
+# ve sonlarına eklenen s, es ya da 's da eşleşir (engine, engines, engine's).
+#
+# Puan: başlıkta geçen konu weight x title_weight, yalnız özette geçen konu weight x excerpt_weight
+# alır. Kaynağın alanı source_hint kadar puan ekler; en yüksek puanlı alan kazanır.
+# relevance = puan / (puan + relevance_scale).
+
+scoring:
+  title_weight: 3
+  excerpt_weight: 1
+  source_hint: 1.0
+  relevance_scale: 6
+
+categories:
+  game:
+    engines:
+      weight: 2.5
+      terms: [Unity, Unity 6, Unreal Engine, Unreal, UE5, Godot, GameMaker, CryEngine, Source 2,
+              Bevy, Defold, O3DE, Frostbite, id Tech, RE Engine, Decima, game engine, oyun motoru]
+    tools:
+      weight: 1.5
+      terms: [Blender, Houdini, Substance Painter, FMOD, Wwise, Steamworks, level editor, modding,
+              mod tools, shader, Nanite, Lumen, procedural generation, devlog, game jam]
+    releases:
+      weight: 1.5
+      terms: [release date, out now, early access, Next Fest, demo, trailer, DLC, expansion,
+              patch notes, remaster, remake, sequel, erken erişim, çıkış tarihi, fragman]
+    industry:
+      weight: 2.0
+      terms: [studio, game developer, game developers, publisher, layoffs, laid off, acquisition,
+              acquires, acquired, merger, shut down, shutting down, closure, funding, investment,
+              valuation, raises, IPO, revenue, earnings, union, stüdyo, yatırım, satın aldı,
+              insolvency, bankruptcy, restructuring, headcount, işten çıkarma, geliştirici,
+              yayıncı, değerleme]
+    platforms:
+      weight: 1.0
+      terms: [Steam, Steam Deck, PlayStation, PS5, Xbox, Game Pass, Nintendo, Nintendo Switch,
+              Switch 2, Epic Games Store, GOG, itch.io]
+    companies:
+      weight: 1.0
+      terms: [Ubisoft, EA, Electronic Arts, Activision, Blizzard, Bethesda, Valve, Epic Games,
+              Take-Two, Rockstar, CD Projekt, Embracer, Tencent, NetEase, Krafton, Capcom,
+              Square Enix, Bandai Namco, Sega, Riot Games, Supercell, Roblox, Paradox, Devolver,
+              Remedy, FromSoftware, Larian, Peak Games, Dream Games, Rollic]
+    general:
+      weight: 0.5
+      terms: [game, video game, gaming, gamers, indie, RPG, MMO, FPS, oyun, oyuncu]
+
+  engineering:
+    hardware:
+      weight: 1.5
+      terms: [CPU, GPU, RAM, DDR5, SSD, NVMe, motherboard, chip, semiconductor, TSMC, Intel, AMD,
+              Nvidia, Ryzen, Radeon, GeForce, Arm, RISC-V, x86, PCIe, USB4, Thunderbolt,
+              transistor, foundry, processor, quantum computer, quantum computing]
+    embedded:
+      weight: 2.0
+      terms: [firmware, BIOS, UEFI, coreboot, embedded, microcontroller, MCU, ESP32, Arduino,
+              Raspberry Pi, STM32, FPGA, RTOS, Zephyr, FreeRTOS, bootloader]
+    os:
+      weight: 1.5
+      terms: [Linux, Linux kernel, kernel, Windows 11, macOS, FreeBSD, OpenBSD, Android, Wayland,
+              Mesa, systemd, filesystem, file system, Btrfs, ext4, Squashfs, driver, Ubuntu,
+              Fedora, Debian, Arch Linux]
+    tools:
+      weight: 1.5
+      terms: [compiler, GCC, LLVM, Clang, Rust, Python, C++, Zig, Golang, TypeScript, JavaScript,
+              WebAssembly, Wasm, Git, VS Code, Visual Studio, JetBrains, Docker, Kubernetes,
+              PostgreSQL, SQLite, database, debugger, profiler, programming language,
+              Advent of Code]
+    security:
+      weight: 2.0
+      terms: [vulnerability, CVE, exploit, zero-day, malware, ransomware, data breach, backdoor,
+              phishing, encryption, cryptography, post-quantum, supply chain attack, RCE,
+              privilege escalation, security flaw]
+
+  ai:
+    assistants:
+      weight: 2.5
+      terms: [Claude, Claude Code, ChatGPT, Codex, Copilot, GitHub Copilot, Cursor, Windsurf,
+              Gemini, MCP, Model Context Protocol, coding agent, AI agent, agentic, Ollama,
+              llama.cpp, vLLM, LangChain, LlamaIndex, agent harness, AI agents]
+    plugins:
+      weight: 1.5
+      terms: [plugin, extension, integration, skill, prompt, prompts, CLI]
+    models:
+      weight: 2.0
+      terms: [LLM, LLMs, GPT, GPT-5, Llama, Mistral, Qwen, DeepSeek, open-weight, open weights,
+              fine-tuning, fine-tune, RAG, embedding, inference, multimodal, Stable Diffusion,
+              reasoning model, language model, OpenAI, Anthropic, DeepMind, Hugging Face,
+              Transformers]
+    repos:
+      weight: 1.5
+      terms: [trending, open source, open-source, framework, library, SDK, toolkit]
+    general:
+      weight: 1.0
+      terms: [AI, artificial intelligence, machine learning, ML, neural network, yapay zeka,
+              yapay zekâ]
+
+# Bu terimlerden biri geçen haber elenir. unless_category verilmişse ve haber o alanın
+# terimleriyle de eşleşiyorsa (kaynak ipucu sayılmaz) haber kalır.
+exclude:
+  crypto:
+    terms: [crypto, cryptocurrency, bitcoin, ethereum, NFT, NFTs, blockchain, web3, memecoin,
+            stablecoin, kripto]
+  markets:
+    unless_category: game
+    terms: [stock market, stocks, share price, Wall Street, Nasdaq, S&P 500, Dow Jones, borsa,
+            hisse]

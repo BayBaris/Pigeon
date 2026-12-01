@@ -77,6 +77,9 @@ Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B ayn
 ## A: kural motoru
 - `interests.yaml`: konu başına include/exclude terimleri ve ağırlık; başlık eşleşmesi özetten ağır.
 - Kelime sınırıyla eşleştir ("AI", "Go" gibi kısa terimlerde yanlış pozitif olmasın).
+- 3 karakter ve daha kısa terimler büyük/küçük harfe duyarlı; uzunlar duyarsız ve çoğul ekini kabul eder.
+- Sürüm `ENGINE_VERSION + interests.yaml özeti`: terim listesi değişince haberler yeniden sınıflandırılır, eski sonuçlar kalır.
+- Hiçbir terimle eşleşmeyen haber kaynağın alanında düşük alakayla (~0,14) kalır; elemek sıralamanın işidir. `irrelevant` yalnız dışlama listesinden gelir.
 - Konular (kullanıcıyla netleştirildi):
   - Oyun: yeni çıkışlar, geliştirici/yapımcı/yayıncı haberleri, motor ve araç teknolojileri (oyun motorları öncelikli, yüksek ağırlık), sektör değişiklikleri. Oyun şirketlerinin değerleme, yatırım ve satın alma haberleri bu alandadır. Uyarlama, indirim ve rehber haberleri şimdilik elenmez.
   - Mühendislik: donanım, firmware, gömülü sistemler, işletim sistemleri, yazılım araçları, güvenlik
