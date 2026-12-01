@@ -8,7 +8,7 @@ import re
 import sqlite3
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Literal
 
@@ -193,6 +193,10 @@ class Database:
                 "INSERT INTO runs (date, trigger, shown_at, item_ids) VALUES (?, ?, ?, ?)",
                 (shown_at.astimezone().date().isoformat(), trigger, _to_text(shown_at), json.dumps(list(item_ids))),
             )
+
+    def last_auto_run_date(self) -> date | None:
+        row = self._conn.execute("SELECT MAX(date) FROM runs WHERE trigger = 'auto'").fetchone()
+        return date.fromisoformat(row[0]) if row[0] else None
 
     def shown_item_ids(self, since: datetime) -> set[int]:
         rows = self._conn.execute("SELECT item_ids FROM runs WHERE shown_at >= ?", (_to_text(since),))

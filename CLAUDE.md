@@ -27,6 +27,8 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 - Uygulama içi zamanlayıcı dakikada bir saati ve `last_shown_date` değerini kontrol eder (uyku/hazırda bekletme sonrası da çalışmalı).
 - Fetch UI thread'i dışında. Ağ yoksa artan aralıklarla retry; bir kaynağın hatası diğerlerini durdurmaz.
 - Pop-up sağ altta, odağı çalmaz; tam ekran uygulama (oyun) açıkken ertelenir.
+- Karar `scheduler.decide`: WAIT, SHOW, DEFER, SKIP, DONE. Yalnız `trigger = auto` gösterimler "bugün gösterildi" sayılır. Pencere içinde tam ekran yüzünden ertelenen gösterim, pencere bitse de tam ekran kapanınca yapılır.
+- Pop-up iki biçimli: sekmeli panel (varsayılan) ve küçük bildirim; biri diğerine geçirilebilir, son biçim hatırlanır.
 
 ## Yapı
 ```
