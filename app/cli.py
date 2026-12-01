@@ -29,10 +29,26 @@ def main(argv: Sequence[str] | None = None) -> int:
     run = commands.add_parser("run", help="günün listesini kurar ve basar")
     run.add_argument("--dry-run", action="store_true", help="gösterimi kaydetmez")
     run.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
+    commands.add_parser("reset-today", help="bugünün otomatik gösterimini ve susturmayı unutur (deneme için)")
+    commands.add_parser("tray", help="tepsi uygulamasını başlatır (oturum açılışında çalışan biçim)")
     preview = commands.add_parser("popup", help="günün listesini pop-up olarak önizler (kaydetmez)")
     preview.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
     preview.add_argument("--mode", choices=["panel", "compact"], help="açılış biçimi")
     args = parser.parse_args(argv)
+
+    if args.command == "reset-today":
+        from PySide6.QtCore import QSettings
+
+        with Database() as db:
+            removed = db.forget_today(datetime.now(UTC))
+        QSettings("Pigeon", "Pigeon").remove("muted_on")
+        print(f"Bugünün {removed} otomatik gösterimi ve susturma kaydı silindi. Tepsi uygulamasını yeniden başlat.")
+        return 0
+
+    if args.command == "tray":
+        from app.main import main as tray_main
+
+        return tray_main()
 
     try:
         settings = load_settings()

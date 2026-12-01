@@ -54,11 +54,11 @@ class Settings:
     fetch: FetchSettings
 
 
-def load_settings(config_dir: Path = CONFIG_DIR) -> Settings:
+def load_settings(config_dir: Path = CONFIG_DIR, *, include_local: bool = True) -> Settings:
     """settings.yaml dosyasını okur; settings.local.yaml varsa onu üstüne uygular."""
     data = _read_mapping(config_dir / "settings.yaml")
     local = config_dir / "settings.local.yaml"
-    if local.exists():
+    if include_local and local.exists():
         data = _merge(data, _read_mapping(local))
     return _parse_settings(data)
 

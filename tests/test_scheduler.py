@@ -35,6 +35,11 @@ def testSecondAutoShowSameDayIsDone(clock):
     assert at(clock, DayState(TODAY)) == Decision.DONE
 
 
+def testMutedDayIsDone():
+    assert at("11:30", DayState(YESTERDAY, muted_on=TODAY)) == Decision.DONE
+    assert at("11:30", DayState(YESTERDAY, muted_on=YESTERDAY)) == Decision.SHOW
+
+
 def testLateLoginCanShowWhenConfigured():
     assert at("14:00", after_window="show") == Decision.SHOW
 

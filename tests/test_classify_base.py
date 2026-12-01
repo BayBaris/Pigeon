@@ -35,7 +35,7 @@ class Fixed:
 
 @pytest.fixture
 def settings():
-    return load_settings(CONFIG_DIR)
+    return load_settings(CONFIG_DIR, include_local=False)
 
 
 @pytest.fixture

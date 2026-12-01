@@ -136,3 +136,20 @@ def testBottomEdgeStaysPutWhenContentChanges(app, sections, change):
     assert widget.geometry().bottom() == bottom
     assert widget.height() == widget.sizeHint().height() > 100
     widget.close()
+
+
+def testRefreshButtonShowsBusyState(app, sections):
+    widget = Popup(sections, DAY, "panel")
+
+    widget.set_busy(True)
+
+    button = next(b for b in widget.findChildren(QPushButton) if b.text().startswith("Yenile"))
+    assert (button.text(), button.isEnabled()) == ("Yenileniyor…", False)
+
+
+def testStatusViewHasNoTabs(app):
+    widget = Popup(None, DAY, "panel", status="Bülten hazırlanıyor…")
+
+    labels = [label.text() for label in widget.findChildren(QLabel)]
+    assert "Bülten hazırlanıyor…" in labels
+    assert not [b for b in widget.findChildren(QPushButton) if b.objectName() == "tab"]

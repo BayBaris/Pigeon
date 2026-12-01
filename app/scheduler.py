@@ -19,10 +19,11 @@ class Decision(Enum):
 
 @dataclass(frozen=True)
 class DayState:
-    """Bugün için hatırlananlar: otomatik gösterim tarihi ve tam ekran yüzünden ertelenip ertelenmediği."""
+    """Hatırlananlar: son otomatik gösterim, tam ekranla erteleme ve susturma tarihi."""
 
     last_auto_date: date | None
     deferred_on: date | None = None
+    muted_on: date | None = None
 
 
 def decide(
@@ -37,12 +38,12 @@ def decide(
     """Dakikada bir çağrılır; now yerel saattir.
 
     SHOW: şimdi göster. WAIT: pencere gelmedi. DEFER: tam ekran açık, sonra yeniden sor.
-    SKIP: pencere bugün kaçtı, tepside bekle. DONE: bugün zaten gösterildi.
+    SKIP: pencere bugün kaçtı, tepside bekle. DONE: bugün gösterildi ya da susturuldu.
     Pencere içinde tam ekran yüzünden ertelenen gösterim, pencere bittikten sonra da tam ekran
     kapanınca yapılır; kaçırılmış sayılmaz.
     """
     today = now.date()
-    if state.last_auto_date == today:
+    if today in (state.last_auto_date, state.muted_on):
         return Decision.DONE
 
     clock = now.time()

@@ -143,7 +143,7 @@ def testBrokenInterestsAreReported(tmp_path, old, new, message):
 
 
 def testShippedInterestsLoadThroughFactory():
-    classifier = create_classifier("rules", load_settings(CONFIG_DIR))
+    classifier = create_classifier("rules", load_settings(CONFIG_DIR, include_local=False))
 
     assert classifier.name == "rules"
     assert {t.category for t in classifier.interests.topics} == {"game", "engineering", "ai"}

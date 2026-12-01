@@ -24,12 +24,15 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 
 ## Yaşam döngüsü
 - Task Scheduler yalnızca "oturum açıldığında" tetikler; `pythonw.exe` ile konsolsuz, tek instance tray uygulaması.
+- Tepsi: `pythonw -m app tray` (`app/main.py`). Tek instance `QLocalServer` ile; ikinci açılış çalışan kopyaya "göster" der ve çıkar. Menü: Bülteni göster (sol tık da), Bugünlük sustur, Ayar klasörünü aç, Çıkış.
+- Bülten arka plan thread'inde kendi SQLite bağlantısıyla kurulur; gösterim ve geri bildirim ana thread'in bağlantısıyla yazılır. Bütün kaynaklar hata verip hiç haber yoksa gösterim yapılmaz, `retry_delays_seconds` aralıklarıyla yeniden denenir; eski haber varsa onlar gösterilir.
 - Uygulama içi zamanlayıcı dakikada bir saati ve `last_shown_date` değerini kontrol eder (uyku/hazırda bekletme sonrası da çalışmalı).
 - Fetch UI thread'i dışında. Ağ yoksa artan aralıklarla retry; bir kaynağın hatası diğerlerini durdurmaz.
 - Pop-up sağ altta, odağı çalmaz; tam ekran uygulama (oyun) açıkken ertelenir.
 - Karar `scheduler.decide`: WAIT, SHOW, DEFER, SKIP, DONE. Yalnız `trigger = auto` gösterimler "bugün gösterildi" sayılır. Pencere içinde tam ekran yüzünden ertelenen gösterim, pencere bitse de tam ekran kapanınca yapılır.
 - Pop-up iki biçimli: sekmeli panel (varsayılan) ve küçük bildirim; biri diğerine geçirilebilir, son biçim hatırlanır.
-- Liste alan başına sabit 6 haber; açılan haber soluklaşır ama yerinde kalır, ⊘ ile kaldırılanın yerine yenisi gelmez. Yeni haber isteyen "Yenile"ye basar: çekip daha önce gösterilmemiş haberlerle listeyi yeniden kurar.
+- Liste alan başına sabit 6 haber; açılan haber soluklaşır ama yerinde kalır, ⊘ ile kaldırılanın yerine yenisi gelmez. Yeni haber isteyen "Yenile"ye basar: çekip bugün dahil hiç gösterilmemiş haberlerle listeyi yeniden kurar. Aynı gün pop-up yeniden açılınca bellekteki günün listesi anında gelir; liste yoksa pencere "Bülten hazırlanıyor…" diye açılır.
+- Kaynaklar paralel çekilir (6 istek), veritabanına sırayla yazılır. Deneme için `python -m app reset-today` bugünün otomatik gösterimini ve susturmayı unutturur.
 
 ## Yapı
 ```

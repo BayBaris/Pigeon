@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+from concurrent.futures import ThreadPoolExecutor
 from collections.abc import Iterable, Sequence
 from dataclasses import dataclass, field, replace
 from datetime import UTC, datetime
@@ -22,6 +23,7 @@ USER_AGENT = "Pigeon/0.1 (RSS okuyucu)"
 MAX_FEED_BYTES = 10 * 1024 * 1024
 MAX_TITLE_LENGTH = 300
 MAX_EXCERPT_LENGTH = 1000
+MAX_PARALLEL_FETCHES = 6
 
 
 @dataclass(frozen=True)
@@ -45,16 +47,21 @@ def fetch_all(
     client: httpx.Client | None = None,
     now: datetime | None = None,
 ) -> list[FetchResult]:
-    """Etkin kaynakları sırayla çeker, yeni haberleri ve kaynak durumunu kaydeder."""
+    """Etkin kaynakları paralel çeker; yeni haberleri ve kaynak durumunu çağıranın thread'inde kaydeder.
+
+    Ağ istekleri thread havuzunda, veritabanı yazımları sırayla yapılır (SQLite bağlantısı paylaşılmaz).
+    """
     own_client = client is None
     if client is None:
         client = make_client(timeout)
     try:
+        enabled = [source for source in sources if source.enabled]
+        states = {source.id: db.get_source_state(source.id) for source in enabled}
+        with ThreadPoolExecutor(max_workers=MAX_PARALLEL_FETCHES) as pool:
+            fetched = list(pool.map(lambda s: fetch_source(client, s, states[s.id], now=now), enabled))
+
         results = []
-        for source in sources:
-            if not source.enabled:
-                continue
-            result = fetch_source(client, source, db.get_source_state(source.id), now=now)
+        for result in fetched:
             if result.entries:
                 result = replace(result, added=db.add_entries(result.entries))
             db.save_source_state(result.state)

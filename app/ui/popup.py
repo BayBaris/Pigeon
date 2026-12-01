@@ -103,7 +103,15 @@ class Popup(QWidget):
     saved_list_requested = Signal()
     mode_changed = Signal(str)
 
-    def __init__(self, sections: Mapping[Category, Sequence[Row]], day: datetime, mode: Mode | None = None):
+    def __init__(
+        self,
+        sections: Mapping[Category, Sequence[Row]] | None,
+        day: datetime,
+        mode: Mode | None = None,
+        *,
+        status: str | None = None,
+    ):
+        """sections None ise pencere yalnız status metnini gösterir (hazırlanıyor ya da hata)."""
         super().__init__(
             None,
             Qt.WindowType.Tool
@@ -116,7 +124,10 @@ class Popup(QWidget):
         self.setAttribute(Qt.WidgetAttribute.WA_DeleteOnClose)
         self.setFixedWidth(WIDTH)
 
-        self.sections = {category: list(sections.get(category, ())) for category in CATEGORIES}
+        self.sections_loaded = sections is not None
+        self.sections = {category: list((sections or {}).get(category, ())) for category in CATEGORIES}
+        self.status = status or ""
+        self._refresh: QPushButton | None = None
         self.day = day
         self.theme = Theme.current()
         self.category: Category = next((c for c in CATEGORIES if self.sections[c]), CATEGORIES[0])
@@ -147,6 +158,17 @@ class Popup(QWidget):
         if self.isVisible():
             self.show_at_corner()
 
+    def set_busy(self, busy: bool) -> None:
+        if self._refresh is not None:
+            self._refresh.setText("Yenileniyor…" if busy else "Yenile")
+            self._refresh.setEnabled(not busy)
+
+    def set_status(self, text: str) -> None:
+        self.status = text
+        self._build()
+        if self.isVisible():
+            self.show_at_corner()
+
     def select(self, category: Category) -> None:
         self.category = category
         self._build()
@@ -170,7 +192,10 @@ class Popup(QWidget):
             if widget := child.widget():
                 widget.setParent(None)
                 widget.deleteLater()
-        if self.mode == "panel":
+        self._refresh = None
+        if not self.sections_loaded:
+            self._build_status()
+        elif self.mode == "panel":
             self._build_panel()
         else:
             self._build_compact()
@@ -218,10 +243,21 @@ class Popup(QWidget):
         saved.clicked.connect(self.saved_list_requested)
         refresh = _link_button("Yenile")
         refresh.clicked.connect(self.refresh_requested)
+        self._refresh = refresh
         footer_layout.addWidget(saved)
         footer_layout.addStretch()
         footer_layout.addWidget(refresh)
         self._body.addWidget(footer)
+
+    def _build_status(self) -> None:
+        header = self._header(f"Pigeon · {self.day.day} {MONTHS[self.day.month - 1]}", None)
+        self._body.addWidget(header)
+        self._body.addWidget(_line())
+        label = QLabel(self.status)
+        label.setObjectName("muted")
+        label.setWordWrap(True)
+        label.setContentsMargins(14, 16, 14, 18)
+        self._body.addWidget(label)
 
     def _build_compact(self) -> None:
         self._body.addWidget(self._header("Günün bülteni hazır", "panel"))
@@ -256,20 +292,21 @@ class Popup(QWidget):
         footer_layout.addWidget(expand)
         self._body.addWidget(footer)
 
-    def _header(self, text: str, toggle_to: Mode) -> QWidget:
+    def _header(self, text: str, toggle_to: Mode | None) -> QWidget:
         header = _fixed_height(QWidget())
         layout = QHBoxLayout(header)
         layout.setContentsMargins(14, 8, 6, 8)
         title = QLabel(text)
         title.setObjectName("heading")
-        toggle = _icon_button("" if toggle_to == "compact" else "",
-                              "Küçült" if toggle_to == "compact" else "Büyüt")
-        toggle.clicked.connect(lambda: self.set_mode(toggle_to))
-        close = _icon_button("", "Kapat")
-        close.clicked.connect(self.close)
         layout.addWidget(title)
         layout.addStretch()
-        layout.addWidget(toggle)
+        if toggle_to is not None:
+            toggle = _icon_button("" if toggle_to == "compact" else "",
+                                  "Küçült" if toggle_to == "compact" else "Büyüt")
+            toggle.clicked.connect(lambda: self.set_mode(toggle_to))
+            layout.addWidget(toggle)
+        close = _icon_button("", "Kapat")
+        close.clicked.connect(self.close)
         layout.addWidget(close)
         return header
 

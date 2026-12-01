@@ -233,3 +233,20 @@ def testSetClustersLeavesOtherItemsAlone(db):
     db.set_clusters([1], {})
 
     assert {item.id: item.cluster_id for item in db.items_since(NOW - timedelta(days=1))} == {1: None, 2: 1}
+
+
+def testShownItemsCanStopBeforeToday(db):
+    db.record_run("manual", NOW - timedelta(days=1), [1, 2])
+    db.record_run("manual", NOW, [3])
+
+    assert db.shown_item_ids(NOW - timedelta(days=3)) == {1, 2, 3}
+    assert db.shown_item_ids(NOW - timedelta(days=3), until=NOW - timedelta(hours=1)) == {1, 2}
+
+
+def testForgetTodayKeepsManualAndPastRuns(db):
+    db.record_run("auto", NOW - timedelta(days=1), [1])
+    db.record_run("auto", NOW, [2])
+    db.record_run("manual", NOW, [3])
+
+    assert db.forget_today(NOW) == 1
+    assert db.shown_item_ids(NOW - timedelta(days=3)) == {1, 3}

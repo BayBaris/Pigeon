@@ -194,12 +194,26 @@ class Database:
                 (shown_at.astimezone().date().isoformat(), trigger, _to_text(shown_at), json.dumps(list(item_ids))),
             )
 
+    def forget_today(self, now: datetime) -> int:
+        """Bugünün otomatik gösterimlerini siler; yalnız geliştirme ve elle deneme içindir."""
+        with self._conn:
+            cursor = self._conn.execute(
+                "DELETE FROM runs WHERE trigger = 'auto' AND date = ?", (now.astimezone().date().isoformat(),)
+            )
+            return cursor.rowcount
+
     def last_auto_run_date(self) -> date | None:
         row = self._conn.execute("SELECT MAX(date) FROM runs WHERE trigger = 'auto'").fetchone()
         return date.fromisoformat(row[0]) if row[0] else None
 
-    def shown_item_ids(self, since: datetime) -> set[int]:
-        rows = self._conn.execute("SELECT item_ids FROM runs WHERE shown_at >= ?", (_to_text(since),))
+    def shown_item_ids(self, since: datetime, until: datetime | None = None) -> set[int]:
+        """since ile until (verilmişse, hariç) arasındaki gösterimlerde yer almış haberler."""
+        query = "SELECT item_ids FROM runs WHERE shown_at >= ?"
+        params = [_to_text(since)]
+        if until is not None:
+            query += " AND shown_at < ?"
+            params.append(_to_text(until))
+        rows = self._conn.execute(query, params)
         return {item_id for (ids,) in rows for item_id in json.loads(ids)}
 
     def get_source_state(self, source_id: str) -> SourceState:

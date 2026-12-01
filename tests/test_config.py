@@ -33,7 +33,7 @@ def sources_yaml(*entries: dict[str, str]) -> str:
 
 
 def testShippedConfigLoads():
-    settings = load_settings(CONFIG_DIR)
+    settings = load_settings(CONFIG_DIR, include_local=False)
     sources = load_sources(CONFIG_DIR)
 
     assert settings.window_start == time(11, 0)

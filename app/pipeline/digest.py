@@ -38,7 +38,12 @@ def build_digest(
     now: datetime | None = None,
     fetch: bool = True,
     client: httpx.Client | None = None,
+    fresh_only: bool = False,
 ) -> Digest:
+    """Bugün gösterilmiş haberler listede yine yer alır (aynı gün yeniden açılış aynı listeyi verir).
+
+    fresh_only ("Yenile") bugün gösterilenleri de dışarıda bırakır.
+    """
     now = now or datetime.now(UTC)
     fetch_results = []
     if fetch:
@@ -70,9 +75,16 @@ def build_digest(
         per_category=settings.items_per_category,
         half_life_hours=settings.freshness_half_life_hours,
         max_per_source=settings.max_per_source,
-        shown_ids=db.shown_item_ids(now - timedelta(hours=2 * settings.max_age_hours)),
+        shown_ids=db.shown_item_ids(
+            now - timedelta(hours=2 * settings.max_age_hours),
+            until=None if fresh_only else _start_of_local_day(now),
+        ),
     )
     return Digest(sections, len(items), f"{primary.name} {primary.version}", fetch_results)
+
+
+def _start_of_local_day(now: datetime) -> datetime:
+    return now.astimezone().replace(hour=0, minute=0, second=0, microsecond=0)
 
 
 def _classify_pending(
