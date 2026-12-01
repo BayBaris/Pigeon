@@ -100,11 +100,18 @@ categories:
               yapay zekâ]
 
 # Bu terimlerden biri geçen haber elenir. unless_category verilmişse ve haber o alanın
-# terimleriyle de eşleşiyorsa (kaynak ipucu sayılmaz) haber kalır.
+# terimleriyle de eşleşiyorsa (kaynak ipucu sayılmaz) haber kalır. unless_topics verilmişse
+# haber listedeki konulardan biriyle (ya da yalnız alan adı yazılmışsa o alanın herhangi bir
+# konusuyla) eşleştiğinde kalır.
 exclude:
   crypto:
     terms: [crypto, cryptocurrency, bitcoin, ethereum, NFT, NFTs, blockchain, web3, memecoin,
             stablecoin, kripto]
+  film_tv:
+    unless_topics: [game.general, game.platforms, game.companies, game.engines, engineering, ai]
+    terms: [movie, film, live-action, box office, Blu-ray, Netflix, Disney+, HBO, Prime Video,
+            Apple TV, TV series, TV show, episode, showrunner, guest star, series premiere,
+            dizi, sinema]
   markets:
     unless_category: game
     terms: [stock market, stocks, share price, Wall Street, Nasdaq, S&P 500, Dow Jones, borsa,

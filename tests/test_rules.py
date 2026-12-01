@@ -3,7 +3,7 @@ from datetime import UTC, datetime
 import pytest
 
 from app.classify.base import create_classifier
-from app.classify.rules import RulesClassifier, load_interests
+from app.classify.rules import ENGINE_VERSION, RulesClassifier, load_interests
 from app.config import CONFIG_DIR, ConfigError, load_settings
 from app.models import Item
 
@@ -122,7 +122,7 @@ def testVersionFollowsInterestsFile(tmp_path):
     after = RulesClassifier(load_interests(path), SOURCES).version
 
     assert before != after
-    assert before.startswith("1+")
+    assert before.startswith(f"{ENGINE_VERSION}+")
 
 
 @pytest.mark.parametrize(
@@ -147,3 +147,36 @@ def testShippedInterestsLoadThroughFactory():
 
     assert classifier.name == "rules"
     assert {t.category for t in classifier.interests.topics} == {"game", "engineering", "ai"}
+
+
+CONTEXT = """\
+  film_tv:
+    unless_topics: [game.engines, engineering]
+    terms: [Blu-ray, Netflix]
+"""
+
+
+@pytest.fixture
+def context_rules(tmp_path):
+    path = tmp_path / "interests.yaml"
+    path.write_text(INTERESTS.replace("exclude:\n", "exclude:\n" + CONTEXT), encoding="utf-8")
+    return RulesClassifier(load_interests(path), SOURCES)
+
+
+def testFilmNewsWithoutContextIsDropped(context_rules):
+    result = classify(context_rules, "Studio drama lands on Blu-ray", source="gamesite")
+
+    assert result.reasons == ("dışlandı (film_tv): Blu-ray",)
+
+
+@pytest.mark.parametrize("title", ["Netflix ships a Godot game", "Netflix moves encoding to Linux"])
+def testContextTopicKeepsFilmNews(context_rules, title):
+    assert classify(context_rules, title, source="gamesite").category != "irrelevant"
+
+
+def testUnknownContextTopicIsReported(tmp_path):
+    path = tmp_path / "interests.yaml"
+    path.write_text(INTERESTS.replace("exclude:\n", "exclude:\n" + CONTEXT.replace("game.engines", "game.movies")), encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="unless_topics"):
+        load_interests(path)

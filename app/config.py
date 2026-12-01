@@ -49,6 +49,8 @@ class Settings:
     after_window: AfterWindow
     items_per_category: int
     max_age_hours: int
+    freshness_half_life_hours: float
+    max_per_source: int
     fetch: FetchSettings
 
 
@@ -119,6 +121,10 @@ def _parse_settings(data: dict[str, Any]) -> Settings:
     if after_window not in ("tray", "show"):
         raise ConfigError("settings: 'after_window' tray ya da show olmalı")
 
+    ranking = data.get("ranking")
+    if not isinstance(ranking, dict):
+        raise ConfigError("settings: 'ranking' bölümü eksik")
+
     fetch = data.get("fetch")
     if not isinstance(fetch, dict):
         raise ConfigError("settings: 'fetch' bölümü eksik")
@@ -133,6 +139,10 @@ def _parse_settings(data: dict[str, Any]) -> Settings:
         after_window=cast(AfterWindow, after_window),
         items_per_category=_positive_int(data.get("items_per_category"), "items_per_category"),
         max_age_hours=_positive_int(data.get("max_age_hours"), "max_age_hours"),
+        freshness_half_life_hours=_positive_number(
+            ranking.get("freshness_half_life_hours"), "ranking.freshness_half_life_hours"
+        ),
+        max_per_source=_positive_int(ranking.get("max_per_source"), "ranking.max_per_source"),
         fetch=FetchSettings(
             timeout_seconds=_positive_number(fetch.get("timeout_seconds"), "fetch.timeout_seconds"),
             retry_delays_seconds=tuple(delays),

@@ -63,7 +63,8 @@ class Classifier(Protocol):
 ```
 - Seçim `settings.yaml` içindeki `classifier: rules | ollama` ile yapılır. Factory `app.classify.<ad>` modülünü yükleyip `create(settings)` çağırır; yeni sınıflandırıcı için modül eklemek yeterlidir (`classify/base.py`).
 - Pipeline ve UI yalnızca bu sözleşmeyi bilir.
-- Sıralama (`rank.py`) sınıflandırıcıdan ayrıdır: relevance + kaynak ağırlığı + tazelik.
+- Sıralama (`rank.py`) sınıflandırıcıdan ayrıdır: puan = relevance x kaynak ağırlığı x tazelik (24 saat yarı ömür). Kümeden en iyi haber kalır, diğer kaynaklar `also_in`'e yazılır. Bir kaynak bir alanda en çok `max_per_source` (2) haberle yer alır; yoksa Phoronix ve GitHub Trending kendi alanlarını tek başına dolduruyordu. Önceki gösterimlerde yer almış olay tekrar gösterilmez.
+- Günün listesi `pipeline/digest.py` (`build_digest`), denemesi `python -m app run --dry-run [--no-fetch]`. Kurallar her çalışmada bütün haberleri sınıflandırır; seçili sınıflandırıcı başkaysa sonucu öncelik alır.
 - Dedupe (`dedupe.py`) farklı kaynaklardaki aynı olayı başlıktaki nadir kelimelerle kümeler: kelime ağırlığı günün haberleri üzerinden IDF, kelimeler ilk 6 harfe kısaltılır. Küme kimliği en küçük haber kimliğidir, `items.cluster_id`'ye yazılır. rapidfuzz denendi ve bırakıldı: aynı olayın başlıkları 53–62, ilgisiz indirim haberleri 55–69 puan aldı, eşik ayıramadı.
 - Arayüz batch alır; B'de zaman aşımı veya hata olursa kurallara fallback.
 
@@ -89,6 +90,7 @@ Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B ayn
   - Mühendislik: donanım, firmware, gömülü sistemler, işletim sistemleri, yazılım araçları, güvenlik
   - Yapay zekâ: araçlara çıkan eklenti ve özellikler, yükselen repolar, model ve kütüphane duyuruları
   - Dışarıda: kripto ve borsa. Finans terimleri yalnız oyun bağlamında geçiyorsa haber kalır.
+  - Film ve dizi haberleri oyun bağlamı (oyun, platform, şirket, motor terimi) ya da mühendislik/AI terimi yoksa elenir (`exclude.film_tv`).
 - Kaynak varsayılan kategorisi ipucudur, kesin karar değildir.
 
 ## Kaynaklar (2026-12-01'de `python -m app verify-sources` ile doğrulandı)

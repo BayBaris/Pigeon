@@ -11,6 +11,7 @@ display_window: {start: "11:00", end: "12:00"}
 after_window: tray
 items_per_category: 6
 max_age_hours: 36
+ranking: {freshness_half_life_hours: 24, max_per_source: 2}
 fetch: {timeout_seconds: 15, retry_delays_seconds: [60, 300]}
 """
 

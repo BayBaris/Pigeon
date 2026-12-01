@@ -1,15 +1,16 @@
-"""Komut satırı: kaynak doğrulama raporu ve elle besleme çekme."""
+"""Komut satırı: kaynak doğrulama raporu, besleme çekme ve günün listesi."""
 
 from __future__ import annotations
 
 import argparse
 import sys
 from collections.abc import Sequence
-from datetime import datetime
+from datetime import UTC, datetime
 
 from app.config import ConfigError, load_settings, load_sources
 from app.fetch.rss import FetchResult, fetch_all
 from app.fetch.verify import SourceReport, verify_sources
+from app.pipeline.digest import Digest, build_digest
 from app.store.db import Database
 
 CONDITIONAL_LABELS = {
@@ -25,6 +26,9 @@ def main(argv: Sequence[str] | None = None) -> int:
     commands = parser.add_subparsers(dest="command", required=True)
     commands.add_parser("verify-sources", help="kaynakları kaydetmeden çeker ve rapor basar")
     commands.add_parser("fetch", help="etkin kaynakları çeker ve yeni haberleri kaydeder")
+    run = commands.add_parser("run", help="günün listesini kurar ve basar")
+    run.add_argument("--dry-run", action="store_true", help="gösterimi kaydetmez")
+    run.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
     args = parser.parse_args(argv)
 
     try:
@@ -40,6 +44,15 @@ def main(argv: Sequence[str] | None = None) -> int:
         )
         print(render_report(reports, settings.max_age_hours))
         return 0 if all(r.result.status == "ok" for r in reports if r.source.enabled) else 1
+
+    if args.command == "run":
+        now = datetime.now(UTC)
+        with Database() as db:
+            digest = build_digest(db, settings, sources, now=now, fetch=not args.no_fetch)
+            if not args.dry_run:
+                db.record_run("manual", now, digest.item_ids)
+        print(render_digest(digest, now))
+        return 0
 
     with Database() as db:
         results = fetch_all(sources, db, timeout=settings.fetch.timeout_seconds)
@@ -92,6 +105,28 @@ def render_fetch(results: Sequence[FetchResult]) -> str:
         for r in results
     ]
     return _table(header, rows)
+
+
+SECTION_TITLES = {"game": "Oyun sektörü", "engineering": "Bilgisayar mühendisliği", "ai": "Yapay zekâ"}
+
+
+def render_digest(digest: Digest, now: datetime) -> str:
+    lines = [f"{digest.candidates} aday haber, sınıflandırıcı {digest.classifier}"]
+    failed = [r.source_id for r in digest.fetch_results if r.status == "error"]
+    if failed:
+        lines.append(f"Çekilemeyen kaynaklar: {', '.join(failed)}")
+    for category, ranked in digest.sections.items():
+        lines.append(f"\n{SECTION_TITLES[category]} ({len(ranked)})")
+        for position, r in enumerate(ranked, start=1):
+            moment = r.item.published_at or r.item.fetched_at
+            hours = int((now - moment).total_seconds() // 3600)
+            also = f" +{len(r.also_in)}" if r.also_in else ""
+            lines.append(f"  {position}. {r.item.title}")
+            lines.append(
+                f"     {r.item.source_id}{also} · {hours} sa önce · puan {r.score:.2f}"
+                f" · {', '.join(r.classification.topics) or 'yalnız kaynak'}"
+            )
+    return "\n".join(lines)
 
 
 def _table(header: Sequence[str], rows: Sequence[Sequence[str]]) -> str:

@@ -6,7 +6,7 @@ import json
 import os
 import re
 import sqlite3
-from collections.abc import Iterable, Mapping
+from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
@@ -185,6 +185,18 @@ class Database:
             )
             for row in rows
         }
+
+    def record_run(self, trigger: Literal["auto", "manual"], shown_at: datetime, item_ids: Sequence[int]) -> None:
+        """Gösterimi kaydeder; date alanı gösterimin yerel tarihidir."""
+        with self._conn:
+            self._conn.execute(
+                "INSERT INTO runs (date, trigger, shown_at, item_ids) VALUES (?, ?, ?, ?)",
+                (shown_at.astimezone().date().isoformat(), trigger, _to_text(shown_at), json.dumps(list(item_ids))),
+            )
+
+    def shown_item_ids(self, since: datetime) -> set[int]:
+        rows = self._conn.execute("SELECT item_ids FROM runs WHERE shown_at >= ?", (_to_text(since),))
+        return {item_id for (ids,) in rows for item_id in json.loads(ids)}
 
     def get_source_state(self, source_id: str) -> SourceState:
         row = self._conn.execute(

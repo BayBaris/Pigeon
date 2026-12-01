@@ -15,7 +15,7 @@ from app.classify.base import Classification
 from app.config import CATEGORIES, CONFIG_DIR, Category, ConfigError, Settings, load_sources
 from app.models import Item
 
-ENGINE_VERSION = "1"
+ENGINE_VERSION = "2"
 CASE_SENSITIVE_MAX_LENGTH = 3
 
 
@@ -48,6 +48,7 @@ class Exclusion:
     name: str
     terms: tuple[Term, ...]
     unless_category: Category | None
+    unless_topics: frozenset[str] = frozenset()
 
 
 @dataclass(frozen=True)
@@ -94,6 +95,8 @@ class RulesClassifier:
             if matched is None:
                 continue
             if exclusion.unless_category and term_scores[exclusion.unless_category] > 0:
+                continue
+            if any(_keeps(hit.topic, exclusion.unless_topics) for hit in hits):
                 continue
             return Classification("irrelevant", (), 0.0, (f"dışlandı ({exclusion.name}): {matched}",))
 
@@ -156,7 +159,13 @@ def load_interests(path: Path = CONFIG_DIR / "interests.yaml") -> Interests:
         unless = spec.get("unless_category")
         if unless is not None and unless not in CATEGORIES:
             raise ConfigError(f"interests: exclude.{name}.unless_category bilinmeyen alan")
-        exclusions.append(Exclusion(name, _terms(spec.get("terms"), f"exclude.{name}"), unless))
+        unless_topics = spec.get("unless_topics", [])
+        known = {f"{topic.category}.{topic.name}" for topic in topics} | set(CATEGORIES)
+        if not isinstance(unless_topics, list) or not set(unless_topics) <= known:
+            raise ConfigError(f"interests: exclude.{name}.unless_topics bilinmeyen konu içeriyor")
+        exclusions.append(
+            Exclusion(name, _terms(spec.get("terms"), f"exclude.{name}"), unless, frozenset(unless_topics))
+        )
 
     return Interests(
         topics=tuple(topics),
@@ -167,6 +176,10 @@ def load_interests(path: Path = CONFIG_DIR / "interests.yaml") -> Interests:
         relevance_scale=_positive(scoring.get("relevance_scale"), "scoring.relevance_scale"),
         digest=hashlib.sha256(raw_text.encode("utf-8")).hexdigest()[:8],
     )
+
+
+def _keeps(topic: Topic, unless_topics: frozenset[str]) -> bool:
+    return topic.category in unless_topics or f"{topic.category}.{topic.name}" in unless_topics
 
 
 def _first_hit(topic: Topic, title: str, excerpt: str) -> _Hit | None:
