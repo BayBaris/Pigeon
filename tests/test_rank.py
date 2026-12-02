@@ -284,6 +284,15 @@ def testSourceCapLeavesRoomForOthers():
     items = [item(n, "phoronix") for n in range(1, 5)] + [item(9, "hackernews")]
     classifications = {n: classified("engineering", 0.9) for n in range(1, 5)} | {9: classified("engineering", 0.1)}
 
-    result = run(items, classifications, max_per_source=2)
+    result = run(items, classifications, per_category=3, max_per_source=2)
 
     assert ids(result["engineering"]) == [1, 2, 9]
+
+
+def testCapYieldsWhenNoOtherSourceLeft():
+    items = [item(n, "phoronix") for n in range(1, 5)]
+    classifications = {n: classified("engineering", 1.0 - n / 10) for n in range(1, 5)}
+
+    result = run(items, classifications, per_category=3, max_per_source=2)
+
+    assert ids(result["engineering"]) == [1, 2, 3]

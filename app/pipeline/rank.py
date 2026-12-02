@@ -35,7 +35,8 @@ def rank(
 
     Bir kümeden yalnız en yüksek puanlı haber kalır, diğer üyelerin kaynakları also_in'e yazılır.
     Daha önce gösterilmiş bir haberin kümesi (aynı olayın yeni haberleri dahil) hiç gösterilmez.
-    max_per_source verilirse bir kaynak bir alanda en çok o kadar yer alır.
+    max_per_source verilirse bir kaynak bir alanda önce en çok o kadar yer alır; başka aday kalmazsa
+    boş yerler o kaynağın sıradaki haberleriyle dolar.
     """
     shown = set(shown_ids)
     groups: dict[int, list[Item]] = defaultdict(list)
@@ -59,14 +60,28 @@ def rank(
 
     by_category: dict[Category, list[RankedItem]] = {category: [] for category in CATEGORIES}
     per_source: Counter[tuple[str, str]] = Counter()
-    for ranked in sorted(best, key=lambda r: (-r.score, r.item.id)):
+    ordered = sorted(best, key=lambda r: (-r.score, r.item.id))
+    capped: list[RankedItem] = []
+    for ranked in ordered:
         category = ranked.classification.category
         key = (category, ranked.item.source_id)
         bucket = by_category[category]
-        if len(bucket) >= per_category or (max_per_source is not None and per_source[key] >= max_per_source):
+        if len(bucket) >= per_category:
+            continue
+        if max_per_source is not None and per_source[key] >= max_per_source:
+            capped.append(ranked)
             continue
         bucket.append(ranked)
         per_source[key] += 1
+
+    # Kaynak sınırı çeşitlilik içindir, boş yer bırakmak için değil: başka kaynak yetmezse kalan
+    # yerler sınırı aşan adaylarla doldurulur.
+    for ranked in capped:
+        bucket = by_category[ranked.classification.category]
+        if len(bucket) < per_category:
+            bucket.append(ranked)
+    for bucket in by_category.values():
+        bucket.sort(key=lambda r: (-r.score, r.item.id))
     return by_category
 
 

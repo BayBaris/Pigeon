@@ -269,3 +269,49 @@ def testSecondLaunchAsksFirstToShow(app):
 
 def testNoRunningInstanceMeansFirstLaunch(app):
     assert notify_running_instance(f"pigeon-test-{uuid.uuid4().hex}") is False
+
+
+def feedback(db: Database, action: str) -> set[int]:
+    return db.feedback_ids(range(1, 100), action)
+
+
+def testPopupActionsAreRecorded(parts, monkeypatch):
+    monkeypatch.setattr("app.ui.popup.QDesktopServices.openUrl", lambda url: True)
+    db = parts[0]
+    instance = pigeon(parts, Clock("11:05"))
+    instance.tick()
+    row = instance.popup.sections["game"][0]
+
+    instance.popup._open(row)
+    instance.popup._toggle_save(instance.popup.sections["game"][0])
+    instance.popup.close()
+
+    assert feedback(db, "opened") == feedback(db, "saved") == {row.item_id}
+    assert feedback(db, "dismissed") == set()
+
+
+def testUntouchedItemsCountAsDismissed(parts):
+    instance = pigeon(parts, Clock("11:05"))
+    instance.tick()
+    shown = instance.popup.sections["game"][0].item_id
+
+    instance.popup.close()
+
+    assert feedback(parts[0], "dismissed") == {shown}
+
+
+def testReopenRemembersReadAndSaved(parts, monkeypatch):
+    monkeypatch.setattr("app.ui.popup.QDesktopServices.openUrl", lambda url: True)
+    instance = pigeon(parts, Clock("11:05"))
+    instance.tick()
+    instance.popup._open(instance.popup.sections["game"][0])
+    instance.popup._toggle_save(instance.popup.sections["game"][0])
+    instance.popup.close()
+
+    instance.show_now()
+    row = instance.popup.sections["game"][0]
+
+    assert (row.opened, row.saved) == (True, True)
+    instance.popup.saved_list_requested.emit()
+    assert [r.item_id for r, _ in instance.popup.saved_entries] == [row.item_id]
+    close(instance)

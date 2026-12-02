@@ -19,6 +19,7 @@ MIGRATIONS_DIR = Path(__file__).resolve().parent / "migrations"
 DB_FILE_NAME = "pigeon.db"
 
 FetchStatus = Literal["ok", "not_modified", "error"]
+FeedbackAction = Literal["opened", "saved", "unsaved", "dismissed", "not_interested"]
 
 _MIGRATION_NAME = re.compile(r"^(\d{3})_[a-z0-9_]+\.sql$")
 
@@ -215,6 +216,47 @@ class Database:
             params.append(_to_text(until))
         rows = self._conn.execute(query, params)
         return {item_id for (ids,) in rows for item_id in json.loads(ids)}
+
+    def add_feedback(self, item_ids: Iterable[int], action: FeedbackAction, created_at: datetime) -> None:
+        with self._conn:
+            self._conn.executemany(
+                "INSERT INTO feedback (item_id, action, created_at) VALUES (?, ?, ?)",
+                [(item_id, action, _to_text(created_at)) for item_id in item_ids],
+            )
+
+    def feedback_ids(self, item_ids: Iterable[int], action: FeedbackAction) -> set[int]:
+        ids = list(item_ids)
+        if not ids:
+            return set()
+        placeholders = ", ".join("?" * len(ids))
+        rows = self._conn.execute(
+            f"SELECT DISTINCT item_id FROM feedback WHERE action = ? AND item_id IN ({placeholders})",
+            (action, *ids),
+        )
+        return {row[0] for row in rows}
+
+    def saved_items(self) -> list[tuple[Item, datetime, str | None]]:
+        """Son kaydetme eylemi geri alınmamış haberler, en son kaydedilen önce; alan bilinmiyorsa None."""
+        rows = self._conn.execute(
+            """
+            WITH latest AS (
+                SELECT item_id, action, created_at,
+                       ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY created_at DESC, id DESC) AS n
+                FROM feedback WHERE action IN ('saved', 'unsaved')
+            )
+            SELECT items.*, latest.created_at AS saved_at,
+                   (SELECT category FROM classifications c WHERE c.item_id = items.id
+                    ORDER BY c.created_at DESC, c.id DESC LIMIT 1) AS category
+            FROM latest JOIN items ON items.id = latest.item_id
+            WHERE latest.n = 1 AND latest.action = 'saved'
+            ORDER BY latest.created_at DESC, items.id DESC
+            """
+        ).fetchall()
+        return [(_row_to_item(row), _from_text(row["saved_at"]), row["category"]) for row in rows]
+
+    def saved_ids(self, item_ids: Iterable[int]) -> set[int]:
+        wanted = set(item_ids)
+        return {item.id for item, _, _ in self.saved_items() if item.id in wanted}
 
     def get_source_state(self, source_id: str) -> SourceState:
         row = self._conn.execute(

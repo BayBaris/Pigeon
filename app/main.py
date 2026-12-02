@@ -18,8 +18,8 @@ from app.desktop import InstanceServer, is_fullscreen_busy, notify_running_insta
 from app.fetch.rss import next_retry_delay
 from app.pipeline.digest import Digest, build_digest
 from app.scheduler import DayState, Decision, decide
-from app.store.db import Database
-from app.ui.popup import Popup, remember_mode, rows_from_digest, stored_mode
+from app.store.db import Database, FeedbackAction
+from app.ui.popup import SECTION_TITLES, Popup, Row, remember_mode, rows_from_digest, stored_mode
 
 log = logging.getLogger(__name__)
 
@@ -174,7 +174,52 @@ class Pigeon(QObject):
         log.warning("%s; %s sn sonra yeniden denenecek", reason, delay)
 
     def _show(self, digest: Digest, now: datetime) -> None:
-        self._replace_popup(Popup(rows_from_digest(digest, now), now, stored_mode()))
+        ids = digest.item_ids
+        rows = rows_from_digest(digest, now, self.db.feedback_ids(ids, "opened"), self.db.saved_ids(ids))
+        popup = Popup(rows, now, stored_mode())
+        self._replace_popup(popup)
+        self._record_feedback(popup, ids)
+
+    def _record_feedback(self, popup: Popup, shown_ids: list[int]) -> None:
+        """Eylemleri feedback tablosuna yazar; dokunulmadan kapatılan haberler dismissed sayılır."""
+        touched: set[int] = set()
+
+        def record(action: FeedbackAction) -> Callable[[int], None]:
+            def handler(item_id: int) -> None:
+                touched.add(item_id)
+                self.db.add_feedback([item_id], action, self.clock())
+            return handler
+
+        popup.opened.connect(record("opened"))
+        popup.saved.connect(record("saved"))
+        popup.unsaved.connect(record("unsaved"))
+        popup.not_interested.connect(record("not_interested"))
+        popup.saved_list_requested.connect(lambda: popup.show_saved(self._saved_rows()))
+        popup.dismissed.connect(
+            lambda: self.db.add_feedback([i for i in shown_ids if i not in touched], "dismissed", self.clock())
+        )
+
+    def _saved_rows(self) -> list[tuple[Row, datetime]]:
+        now = self.clock()
+        entries = self.db.saved_items()
+        opened = self.db.feedback_ids([item.id for item, _, _ in entries], "opened")
+        return [
+            (
+                Row(
+                    item_id=item.id,
+                    title=item.title,
+                    url=item.canonical_url,
+                    source=item.source_id,
+                    also=0,
+                    hours=int((now - (item.published_at or item.fetched_at)).total_seconds() // 3600),
+                    opened=item.id in opened,
+                    saved=True,
+                    note=" · ".join(filter(None, [item.source_id, SECTION_TITLES.get(category)])),
+                ),
+                saved_at.astimezone(now.tzinfo),
+            )
+            for item, saved_at, category in entries
+        ]
 
     def _show_status(self, text: str, now: datetime) -> None:
         self._replace_popup(Popup(None, now, stored_mode(), status=text))

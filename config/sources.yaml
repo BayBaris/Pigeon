@@ -66,3 +66,24 @@ sources:
     name: Latent Space
     url: https://latent.space/feed
     category: ai
+
+  - id: merlininkazani
+    name: Merlin'in Kazanı
+    url: https://www.merlininkazani.com/rss
+    category: game
+
+  - id: oyungezer
+    name: Oyungezer
+    url: https://oyungezer.com.tr/rss
+    category: game
+
+  - id: webrazzi
+    name: Webrazzi
+    url: https://webrazzi.com/feed
+    category: ai
+
+  - id: donanimhaber
+    name: DonanımHaber
+    url: https://www.donanimhaber.com/rss/tum/
+    category: engineering
+    weight: 0.7

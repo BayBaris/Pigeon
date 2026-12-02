@@ -13,13 +13,14 @@ from app.models import Item
 
 STEM_LENGTH = 6
 MIN_OVERLAP = 0.38
-MIN_SHARED_RARE_WORDS = 3.5
+MIN_SHARED_RARE_WORDS = 3.0
 MAX_GAP = timedelta(hours=48)
 
 STOPWORDS = frozenset(
     """a an the of to for in on at by with and or is are as its it's after from this that new now
     be has have was were will can how why what your you i my our we he she they his her their
-    about into over up out more most just than ve ile bir bu da de için""".split()
+    about into over up out more most just than ve ile bir bu da de için ortaya çıktı oldu geldi
+    sundu kullanıma yeni ilk hakkında ayrıntılar açıkladı açıklandı duyurdu belli işte nasıl""".split()
 )
 
 _WORD = re.compile(r"\w+")
@@ -27,7 +28,8 @@ _WORD = re.compile(r"\w+")
 
 def title_tokens(title: str) -> frozenset[str]:
     """Durak kelimeleri atılmış, ilk STEM_LENGTH harfine kısaltılmış küçük harfli kelimeler."""
-    words = _WORD.findall(title.lower())
+    # str.lower() İ'yi noktalı iki karaktere çevirir (i + U+0307); "İptal" ile "iptal" ayrı kelime olmasın.
+    words = _WORD.findall(title.replace("İ", "i").lower())
     return frozenset(w[:STEM_LENGTH] for w in words if len(w) > 1 and w not in STOPWORDS)
 
 

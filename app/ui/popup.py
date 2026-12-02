@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
-from datetime import datetime
+from collections.abc import Collection, Mapping, Sequence
+from dataclasses import dataclass, replace
+from datetime import datetime, timedelta
 from typing import Literal
 from urllib.parse import urlsplit
 
@@ -16,6 +16,7 @@ from PySide6.QtWidgets import (
     QHBoxLayout,
     QLabel,
     QPushButton,
+    QScrollArea,
     QSizePolicy,
     QToolButton,
     QVBoxLayout,
@@ -30,6 +31,7 @@ Mode = Literal["panel", "compact"]
 WIDTH = 360
 MARGIN = 12
 TITLE_LINES = 2
+MAX_LIST_HEIGHT = 420
 SECTION_TITLES: Mapping[Category, str] = {"game": "Oyun", "engineering": "Mühendislik", "ai": "Yapay zekâ"}
 FONT_FAMILY = "Segoe UI Variable Text"
 TITLE_POINT_SIZE = 10
@@ -45,15 +47,21 @@ class Row:
     source: str
     also: int
     hours: int
+    opened: bool = False
+    saved: bool = False
+    note: str | None = None
 
     @property
     def meta(self) -> str:
         also = f" +{self.also}" if self.also else ""
         age = "az önce" if self.hours < 1 else f"{self.hours} sa"
-        return f"{self.source}{also} · {age}"
+        base = self.note or f"{self.source}{also} · {age}"
+        return f"{base} · okundu" if self.opened else base
 
 
-def rows_from_digest(digest: Digest, now: datetime) -> dict[Category, list[Row]]:
+def rows_from_digest(
+    digest: Digest, now: datetime, opened: Collection[int] = (), saved: Collection[int] = ()
+) -> dict[Category, list[Row]]:
     sections: dict[Category, list[Row]] = {}
     for category, ranked in digest.sections.items():
         sections[category] = [
@@ -64,6 +72,8 @@ def rows_from_digest(digest: Digest, now: datetime) -> dict[Category, list[Row]]
                 source=r.item.source_id,
                 also=len(r.also_in),
                 hours=int((now - (r.item.published_at or r.item.fetched_at)).total_seconds() // 3600),
+                opened=r.item.id in opened,
+                saved=r.item.id in saved,
             )
             for r in ranked
         ]
@@ -97,6 +107,7 @@ class Popup(QWidget):
 
     opened = Signal(int)
     saved = Signal(int)
+    unsaved = Signal(int)
     not_interested = Signal(int)
     dismissed = Signal()
     refresh_requested = Signal()
@@ -127,6 +138,8 @@ class Popup(QWidget):
         self.sections_loaded = sections is not None
         self.sections = {category: list((sections or {}).get(category, ())) for category in CATEGORIES}
         self.status = status or ""
+        self.view: Literal["today", "saved"] = "today"
+        self.saved_entries: list[tuple[Row, datetime]] = []
         self._refresh: QPushButton | None = None
         self.day = day
         self.theme = Theme.current()
@@ -169,6 +182,16 @@ class Popup(QWidget):
         if self.isVisible():
             self.show_at_corner()
 
+    def show_saved(self, entries: Sequence[tuple[Row, datetime]]) -> None:
+        """Günün listesinin yerine kaydedilenleri koyar."""
+        self.view = "saved"
+        self.saved_entries = list(entries)
+        self._rebuild()
+
+    def back(self) -> None:
+        self.view = "today"
+        self._rebuild()
+
     def select(self, category: Category) -> None:
         self.category = category
         self._build()
@@ -195,6 +218,8 @@ class Popup(QWidget):
         self._refresh = None
         if not self.sections_loaded:
             self._build_status()
+        elif self.view == "saved":
+            self._build_saved()
         elif self.mode == "panel":
             self._build_panel()
         else:
@@ -249,6 +274,47 @@ class Popup(QWidget):
         footer_layout.addWidget(refresh)
         self._body.addWidget(footer)
 
+    def _build_saved(self) -> None:
+        header = _fixed_height(QWidget())
+        layout = QHBoxLayout(header)
+        layout.setContentsMargins(6, 8, 6, 8)
+        back = _icon_button("\ue72b", "Bugünün listesi")
+        back.clicked.connect(self.back)
+        title = QLabel(f"Kaydedilenler ({len(self.saved_entries)})")
+        title.setObjectName("heading")
+        close = _icon_button("\ue711", "Kapat")
+        close.clicked.connect(self.close)
+        layout.addWidget(back)
+        layout.addWidget(title)
+        layout.addStretch()
+        layout.addWidget(close)
+        self._body.addWidget(header)
+        self._body.addWidget(_line())
+
+        if not self.saved_entries:
+            empty = QLabel("Henüz kaydettiğin haber yok. Kaydetmek için bir haberin üzerine gelip yıldıza bas.")
+            empty.setObjectName("muted")
+            empty.setWordWrap(True)
+            empty.setContentsMargins(14, 16, 14, 18)
+            self._body.addWidget(empty)
+            return
+
+        content = QWidget()
+        content_layout = QVBoxLayout(content)
+        content_layout.setContentsMargins(0, 0, 0, 6)
+        content_layout.setSpacing(0)
+        current_group = None
+        for row, saved_at in self.saved_entries:
+            group = _saved_group(saved_at, self.day)
+            if group != current_group:
+                current_group = group
+                label = QLabel(group)
+                label.setObjectName("muted")
+                label.setContentsMargins(14, 8, 14, 2)
+                content_layout.addWidget(label)
+            content_layout.addWidget(self._row_widget(row, allow_hide=False))
+        self._body.addWidget(_scrolling(content))
+
     def _build_status(self) -> None:
         header = self._header(f"Pigeon · {self.day.day} {MONTHS[self.day.month - 1]}", None)
         self._body.addWidget(header)
@@ -272,7 +338,7 @@ class Popup(QWidget):
             label.setObjectName("muted")
             label.setFixedWidth(78)
             title = QLabel()
-            title.setObjectName("title")
+            title.setObjectName("titleRead" if rows[0].opened else "title")
             _set_clamped(title, rows[0].title, WIDTH - 150, 1)
             title.setMinimumWidth(0)
             title.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Fixed)
@@ -310,14 +376,14 @@ class Popup(QWidget):
         layout.addWidget(close)
         return header
 
-    def _row_widget(self, row: Row) -> QWidget:
+    def _row_widget(self, row: Row, allow_hide: bool = True) -> QWidget:
         widget = _ClickableRow(self.theme)
         layout = QHBoxLayout(widget)
         layout.setContentsMargins(14, 7, 8, 7)
         text = QVBoxLayout()
         text.setSpacing(1)
         title = QLabel()
-        title.setObjectName("title")
+        title.setObjectName("titleRead" if row.opened else "title")
         _set_clamped(title, row.title, WIDTH - 100, TITLE_LINES)
         meta = QLabel(row.meta)
         meta.setObjectName("muted")
@@ -325,29 +391,52 @@ class Popup(QWidget):
         text.addWidget(meta)
         layout.addLayout(text, 1)
 
-        save = _icon_button("", "Kaydet")
-        hide = _icon_button("", "İlgilenmiyorum")
-        save.clicked.connect(lambda: self._react(widget, self.saved, row))
-        hide.clicked.connect(lambda: self._react(widget, self.not_interested, row))
-        widget.set_actions([save, hide])
+        save = _icon_button("\ue735" if row.saved else "\ue734", "Kaydı kaldır" if row.saved else "Kaydet")
+        save.clicked.connect(lambda: self._toggle_save(row))
+        if row.saved:
+            save.setObjectName("savedStar")
         layout.addWidget(save, 0, Qt.AlignmentFlag.AlignTop)
-        layout.addWidget(hide, 0, Qt.AlignmentFlag.AlignTop)
+        on_hover = [] if row.saved else [save]
+        if allow_hide:
+            hide = _icon_button("\ue8f8", "İlgilenmiyorum")
+            hide.clicked.connect(lambda: self._hide(row))
+            layout.addWidget(hide, 0, Qt.AlignmentFlag.AlignTop)
+            on_hover.append(hide)
+        widget.set_actions(on_hover)
         widget.clicked.connect(lambda: self._open(row))
         return widget
 
     def _open(self, row: Row) -> None:
-        if is_safe_url(row.url):
-            QDesktopServices.openUrl(QUrl(row.url))
-            self.opened.emit(row.item_id)
+        if not is_safe_url(row.url):
+            return
+        QDesktopServices.openUrl(QUrl(row.url))
+        self.opened.emit(row.item_id)
+        self._update(row.item_id, opened=True)
 
-    def _react(self, widget: QWidget, signal: Signal, row: Row) -> None:
-        signal.emit(row.item_id)
-        if signal is self.not_interested:
-            self.sections[self.category] = [r for r in self.sections[self.category] if r.item_id != row.item_id]
-            self._build()
+    def _toggle_save(self, row: Row) -> None:
+        saved = not row.saved
+        (self.saved if saved else self.unsaved).emit(row.item_id)
+        if not saved and self.view == "saved":
+            self.saved_entries = [(r, at) for r, at in self.saved_entries if r.item_id != row.item_id]
+        self._update(row.item_id, saved=saved)
+
+    def _hide(self, row: Row) -> None:
+        self.not_interested.emit(row.item_id)
+        self.sections[self.category] = [r for r in self.sections[self.category] if r.item_id != row.item_id]
+        self._rebuild()
+
+    def _update(self, item_id: int, **changes: bool) -> None:
+        for category, rows in self.sections.items():
+            self.sections[category] = [replace(r, **changes) if r.item_id == item_id else r for r in rows]
+        self.saved_entries = [
+            (replace(r, **changes) if r.item_id == item_id else r, at) for r, at in self.saved_entries
+        ]
+        self._rebuild()
+
+    def _rebuild(self) -> None:
+        self._build()
+        if self.isVisible():
             self.show_at_corner()
-        else:
-            widget.findChildren(QToolButton)[0].setText("")
 
     def _apply_style(self) -> None:
         t = self.theme
@@ -356,6 +445,8 @@ class Popup(QWidget):
             QLabel {{ color: {t.text}; }}
             QLabel#heading {{ font-weight: 600; }}
             QLabel#muted {{ color: {t.muted}; font-size: 8pt; }}
+            QLabel#titleRead {{ color: {t.muted}; }}
+            QScrollArea, QScrollArea > QWidget > QWidget {{ background: transparent; border: none; }}
             QPushButton#tab {{ border: none; border-radius: 4px; padding: 4px 10px; color: {t.muted}; }}
             QPushButton#tab:checked {{ background: {t.accent}; color: {t.accent_text}; }}
             QPushButton#tab:hover:!checked {{ background: {t.hover}; }}
@@ -365,6 +456,7 @@ class Popup(QWidget):
             QToolButton {{ border: none; border-radius: 4px; padding: 3px; color: {t.muted};
                            font-family: "Segoe Fluent Icons", "Segoe MDL2 Assets"; font-size: 10pt; }}
             QToolButton:hover {{ background: {t.hover}; color: {t.text}; }}
+            QToolButton#savedStar {{ color: {t.accent_text}; }}
             QFrame#line {{ background: {t.border}; }}
         """)
 
@@ -432,6 +524,27 @@ def _link_button(text: str, accent: bool = False) -> QPushButton:
 def _fixed_height(widget: QWidget) -> QWidget:
     widget.setSizePolicy(QSizePolicy.Policy.Preferred, QSizePolicy.Policy.Fixed)
     return widget
+
+
+def _saved_group(saved_at: datetime, day: datetime) -> str:
+    age = day.date() - saved_at.astimezone(day.tzinfo).date()
+    if age <= timedelta(0):
+        return "Bugün"
+    if age < timedelta(days=7):
+        return "Bu hafta"
+    return "Daha önce"
+
+
+def _scrolling(content: QWidget) -> QWidget:
+    """İçerik MAX_LIST_HEIGHT'i aşarsa kaydırılabilir yapar; aşmazsa olduğu gibi döndürür."""
+    if content.sizeHint().height() <= MAX_LIST_HEIGHT:
+        return _fixed_height(content)
+    area = QScrollArea()
+    area.setWidget(content)
+    area.setWidgetResizable(True)
+    area.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+    area.setFixedHeight(MAX_LIST_HEIGHT)
+    return area
 
 
 def _line() -> QFrame:

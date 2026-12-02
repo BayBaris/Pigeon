@@ -15,24 +15,35 @@ from app.classify.base import Classification
 from app.config import CATEGORIES, CONFIG_DIR, Category, ConfigError, Settings, load_sources
 from app.models import Item
 
-ENGINE_VERSION = "2"
+ENGINE_VERSION = "3"
 CASE_SENSITIVE_MAX_LENGTH = 3
 
 
 @dataclass(frozen=True)
 class Term:
+    """Tek terim. Sonu * ile biten terim Türkçe kökdür: eklerle eşleşir ve Türkçe harf kurallarıyla küçültülür."""
+
     text: str
     pattern: re.Pattern[str]
+    turkish: bool = False
 
     @classmethod
     def compile(cls, text: str) -> Term:
+        if text.endswith("*"):
+            stem = turkish_lower(text[:-1].strip())
+            return cls(text, re.compile(rf"(?<!\w){re.escape(stem)}\w*"), turkish=True)
         body = re.escape(text)
         if len(text) <= CASE_SENSITIVE_MAX_LENGTH:
             return cls(text, re.compile(rf"(?<!\w){body}(?!\w)"))
         return cls(text, re.compile(rf"(?<!\w){body}(?:'s|es|s)?(?!\w)", re.IGNORECASE))
 
     def found_in(self, text: str) -> bool:
-        return self.pattern.search(text) is not None
+        return self.pattern.search(turkish_lower(text) if self.turkish else text) is not None
+
+
+def turkish_lower(text: str) -> str:
+    """str.lower() I'yı i yapar; Türkçede I'nın küçüğü ı, İ'nin küçüğü i'dir."""
+    return text.replace("I", "ı").replace("İ", "i").lower()
 
 
 @dataclass(frozen=True)
@@ -154,7 +165,7 @@ def load_interests(path: Path = CONFIG_DIR / "interests.yaml") -> Interests:
             )
 
     exclusions: list[Exclusion] = []
-    for name, spec in _mapping(data.get("exclude", {}), "exclude").items():
+    for name, spec in (_mapping(data["exclude"], "exclude") if "exclude" in data else {}).items():
         spec = _mapping(spec, f"exclude.{name}")
         unless = spec.get("unless_category")
         if unless is not None and unless not in CATEGORIES:

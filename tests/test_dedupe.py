@@ -168,3 +168,7 @@ def testTitleWithoutWordsNeverClusters(title):
     items = [item(1, "pcgamer", title), item(2, "ign", title), *filler()]
 
     assert find_clusters(items) == {}
+
+
+def testTurkishDottedCapitalLowersCleanly():
+    assert title_tokens("İPTAL EDİLDİ") == title_tokens("iptal edildi")

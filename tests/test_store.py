@@ -250,3 +250,39 @@ def testForgetTodayKeepsManualAndPastRuns(db):
 
     assert db.forget_today(NOW) == 1
     assert db.shown_item_ids(NOW - timedelta(days=3)) == {1, 3}
+
+
+def testSavedItemsFollowLastSaveAction(db):
+    db.add_entries([entry("https://a.example/1"), entry("https://a.example/2")])
+    first, second = sorted(item.id for item in db.items_since(NOW - timedelta(days=1)))
+
+    db.add_feedback([first], "saved", NOW)
+    db.add_feedback([second], "saved", NOW + timedelta(minutes=1))
+    db.add_feedback([first], "unsaved", NOW + timedelta(minutes=2))
+
+    assert [item.id for item, _, _ in db.saved_items()] == [second]
+    assert db.saved_ids([first, second]) == {second}
+
+
+def testSavedItemCarriesItsCategory(db):
+    db.add_entries([entry("https://a.example/1")])
+    [item] = db.items_since(NOW - timedelta(days=1))
+    conn = sqlite3.connect(db.path)
+    conn.execute(
+        "INSERT INTO classifications (item_id, classifier_name, classifier_version, category,"
+        " topics, relevance, reasons, created_at) VALUES (?, 'rules', '1', 'ai', '[]', 0.5, '[]', 'x')",
+        (item.id,),
+    )
+    conn.commit()
+    conn.close()
+
+    db.add_feedback([item.id], "saved", NOW)
+
+    assert db.saved_items()[0][1:] == (NOW, "ai")
+
+
+def testUnknownFeedbackActionIsRejected(db):
+    db.add_entries([entry("https://a.example/1")])
+
+    with pytest.raises(sqlite3.IntegrityError):
+        db.add_feedback([1], "liked", NOW)

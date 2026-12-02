@@ -180,3 +180,44 @@ def testUnknownContextTopicIsReported(tmp_path):
 
     with pytest.raises(ConfigError, match="unless_topics"):
         load_interests(path)
+
+
+TURKISH = """\
+scoring: {title_weight: 3, excerpt_weight: 1, source_hint: 1.0, relevance_scale: 6}
+categories:
+  game:
+    general: {weight: 0.5, terms: [oyun*]}
+    industry: {weight: 2.0, terms: [yatırım*, stüdyo*]}
+  engineering:
+    hardware: {weight: 1.5, terms: [işlemci*, Intel]}
+  ai:
+    general: {weight: 1.0, terms: [yapay zeka*]}
+"""
+
+
+@pytest.fixture
+def turkish(tmp_path):
+    path = tmp_path / "interests.yaml"
+    path.write_text(TURKISH, encoding="utf-8")
+    return RulesClassifier(load_interests(path), SOURCES)
+
+
+@pytest.mark.parametrize(
+    ("title", "topics"),
+    [("Yeni oyunları duyurdu", ("general",)), ("Stüdyonun yatırımı açıklandı", ("industry",))],
+)
+def testTurkishStemsMatchSuffixes(turkish, title, topics):
+    assert classify(turkish, title, source="gamesite").topics == topics
+
+
+def testTurkishCaseRulesApply(turkish):
+    assert classify(turkish, "İŞLEMCİLERDE YENİ DÖNEM", source="gamesite").category == "engineering"
+    assert classify(turkish, "Yapay Zekanın geleceği", source="gamesite").category == "ai"
+
+
+def testTurkishStemNeedsWordStart(turkish):
+    assert classify(turkish, "Koyun sürüsü", source="techsite").topics == ()
+
+
+def testEnglishTermsKeepEnglishCase(turkish):
+    assert classify(turkish, "INTEL earnings", source="gamesite").category == "engineering"

@@ -2,7 +2,7 @@ import os
 
 os.environ.setdefault("QT_QPA_PLATFORM", "offscreen")
 
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 import pytest
 from PySide6.QtWidgets import QApplication, QFrame, QLabel, QPushButton
@@ -72,7 +72,7 @@ def testNotInterestedRemovesRow(app, sections):
     hidden = []
     widget.not_interested.connect(hidden.append)
 
-    widget._react(QFrame(), widget.not_interested, sections["game"][1])
+    widget._hide(sections["game"][1])
 
     assert hidden == [2]
     assert row_titles(widget) == ["Oyun 0", "Oyun 2"]
@@ -153,3 +153,50 @@ def testStatusViewHasNoTabs(app):
     labels = [label.text() for label in widget.findChildren(QLabel)]
     assert "Bülten hazırlanıyor…" in labels
     assert not [b for b in widget.findChildren(QPushButton) if b.objectName() == "tab"]
+
+
+def testOpenedRowIsDimmedAndMarked(app, sections, monkeypatch):
+    monkeypatch.setattr(popup_module.QDesktopServices, "openUrl", lambda url: True)
+    widget = Popup(sections, DAY, "panel")
+
+    widget._open(sections["game"][0])
+
+    read = [l for l in widget.findChildren(QLabel) if l.objectName() == "titleRead"]
+    assert [l.text() for l in read] == ["Oyun 0"]
+    assert widget.sections["game"][0].meta.endswith("· okundu")
+
+
+def testSaveTogglesBackAndForth(app, sections):
+    widget = Popup(sections, DAY, "panel")
+    events = []
+    widget.saved.connect(lambda i: events.append(("saved", i)))
+    widget.unsaved.connect(lambda i: events.append(("unsaved", i)))
+
+    widget._toggle_save(widget.sections["game"][0])
+    widget._toggle_save(widget.sections["game"][0])
+
+    assert events == [("saved", 1), ("unsaved", 1)]
+    assert widget.sections["game"][0].saved is False
+
+
+def testSavedViewGroupsByAgeAndGoesBack(app, sections):
+    widget = Popup(sections, DAY, "panel")
+    saved = [(Row(30, "Yeni", "https://a.example/30", "src", 0, 1, saved=True), DAY),
+             (Row(31, "Eski", "https://a.example/31", "src", 0, 99, saved=True), DAY - timedelta(days=10))]
+
+    widget.show_saved(saved)
+    labels = [l.text() for l in widget.findChildren(QLabel)]
+    widget.back()
+
+    assert "Kaydedilenler (2)" in labels and "Bugün" in labels and "Daha önce" in labels
+    assert row_titles(widget) == ["Oyun 0", "Oyun 1", "Oyun 2"]
+
+
+def testUnsavingInSavedViewRemovesRow(app, sections):
+    widget = Popup(sections, DAY, "panel")
+    widget.show_saved([(Row(30, "Yeni", "https://a.example/30", "src", 0, 1, saved=True), DAY)])
+
+    widget._toggle_save(widget.saved_entries[0][0])
+
+    assert widget.saved_entries == []
+    assert any("Henüz kaydettiğin" in l.text() for l in widget.findChildren(QLabel))

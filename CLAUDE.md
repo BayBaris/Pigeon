@@ -32,6 +32,7 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 - Karar `scheduler.decide`: WAIT, SHOW, DEFER, SKIP, DONE. Yalnız `trigger = auto` gösterimler "bugün gösterildi" sayılır. Pencere içinde tam ekran yüzünden ertelenen gösterim, pencere bitse de tam ekran kapanınca yapılır.
 - Pop-up iki biçimli: sekmeli panel (varsayılan) ve küçük bildirim; biri diğerine geçirilebilir, son biçim hatırlanır.
 - Liste alan başına sabit 6 haber; açılan haber soluklaşır ama yerinde kalır, ⊘ ile kaldırılanın yerine yenisi gelmez. Yeni haber isteyen "Yenile"ye basar: çekip bugün dahil hiç gösterilmemiş haberlerle listeyi yeniden kurar. Aynı gün pop-up yeniden açılınca bellekteki günün listesi anında gelir; liste yoksa pencere "Bülten hazırlanıyor…" diye açılır.
+- Geri bildirim: haberi açmak opened yazar ve başlığı soluklaştırır; ★ kaydeder, ikinci basış geri alır (kayıtlı ★ hep görünür, vurgu renginde); ⊘ not_interested. "Kaydedilenler" pop-up içinde açılır (Bugün, Bu hafta, Daha önce), uzun liste kaydırılır.
 - Kaynaklar paralel çekilir (6 istek), veritabanına sırayla yazılır. Deneme için `python -m app reset-today` bugünün otomatik gösterimini ve susturmayı unutturur.
 
 ## Yapı
@@ -71,13 +72,13 @@ class Classifier(Protocol):
 - Pipeline ve UI yalnızca bu sözleşmeyi bilir.
 - Sıralama (`rank.py`) sınıflandırıcıdan ayrıdır: puan = relevance x kaynak ağırlığı x tazelik (24 saat yarı ömür). Kümeden en iyi haber kalır, diğer kaynaklar `also_in`'e yazılır. Bir kaynak bir alanda en çok `max_per_source` (2) haberle yer alır; yoksa Phoronix ve GitHub Trending kendi alanlarını tek başına dolduruyordu. Önceki gösterimlerde yer almış olay tekrar gösterilmez.
 - Günün listesi `pipeline/digest.py` (`build_digest`), denemesi `python -m app run --dry-run [--no-fetch]`. Kurallar her çalışmada bütün haberleri sınıflandırır; seçili sınıflandırıcı başkaysa sonucu öncelik alır.
-- Dedupe (`dedupe.py`) farklı kaynaklardaki aynı olayı başlıktaki nadir kelimelerle kümeler: kelime ağırlığı günün haberleri üzerinden IDF, kelimeler ilk 6 harfe kısaltılır. Küme kimliği en küçük haber kimliğidir, `items.cluster_id`'ye yazılır. rapidfuzz denendi ve bırakıldı: aynı olayın başlıkları 53–62, ilgisiz indirim haberleri 55–69 puan aldı, eşik ayıramadı.
+- Dedupe (`dedupe.py`) farklı kaynaklardaki aynı olayı başlıktaki nadir kelimelerle kümeler: kelime ağırlığı günün haberleri üzerinden IDF, kelimeler ilk 6 harfe kısaltılır. Küme kimliği en küçük haber kimliğidir, `items.cluster_id`'ye yazılır. rapidfuzz denendi ve bırakıldı: aynı olayın başlıkları 53–62, ilgisiz indirim haberleri 55–69 puan aldı, eşik ayıramadı. Eşik 3 nadir kelime; Türkçe kalıp sözler ("ortaya çıktı", "açıklandı") durak kelimedir. Diller arası kümeleme yok: aynı olayın Türkçe ve İngilizce haberi ayrı kalır.
 - Arayüz batch alır; B'de zaman aşımı veya hata olursa kurallara fallback.
 
 ## Veri modeli
 - `items`: id, source_id, canonical_url (unique), title, excerpt, published_at, fetched_at, cluster_id
 - `classifications`: id, item_id, classifier_name, classifier_version, category, topics, relevance, reasons, summary, created_at; (item_id, classifier_name, classifier_version) unique
-- `feedback`: id, item_id, action (opened, saved, dismissed, not_interested), created_at
+- `feedback`: id, item_id, action (opened, saved, unsaved, dismissed, not_interested), created_at. Yalnız eklenir; kayıt durumu son saved/unsaved eylemidir. dismissed: pop-up kapatılırken o pop-up'ta hiçbir eylem almamış haberler.
 - `runs`: id, date, trigger (auto, manual), shown_at, item_ids
 - `source_state`: source_id, etag, last_modified, last_fetched_at, last_status, last_error, consecutive_failures
 
@@ -89,6 +90,7 @@ Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B ayn
 - `interests.yaml`: konu başına include/exclude terimleri ve ağırlık; başlık eşleşmesi özetten ağır.
 - Kelime sınırıyla eşleştir ("AI", "Go" gibi kısa terimlerde yanlış pozitif olmasın).
 - 3 karakter ve daha kısa terimler büyük/küçük harfe duyarlı; uzunlar duyarsız ve çoğul ekini kabul eder.
+- Sonu `*` ile biten terim Türkçe köktür (`oyun*`, `yatırım*`): kelime başından eşleşir, ekleri kabul eder, Türkçe harf kurallarıyla küçültülür (I→ı, İ→i).
 - Sürüm `ENGINE_VERSION + interests.yaml özeti`: terim listesi değişince haberler yeniden sınıflandırılır, eski sonuçlar kalır.
 - Hiçbir terimle eşleşmeyen haber kaynağın alanında düşük alakayla (~0,14) kalır; elemek sıralamanın işidir. `irrelevant` yalnız dışlama listesinden gelir.
 - Konular (kullanıcıyla netleştirildi):
@@ -106,6 +108,7 @@ Güncel liste `config/sources.yaml`'dadır. Doğrulamada öğrenilenler:
 - Koşullu istek (304) desteklemeyenler: Game Developer (ETag verip yok sayıyor), PC Gamer ve Hacker News (doğrulayıcı başlık yok). Bunlar her çekimde baştan iner.
 - turkoyunsektoru seyrek yayımlıyor (haftada birkaç haber); 36 saat penceresinde çoğu gün boş kalır.
 - Hacker News'te özet her zaman "Comments"; sınıflandırma yalnız başlığa dayanmalı.
+- Türkçe kaynaklar (2026-12-02): Merlin'in Kazanı ve Oyungezer (oyun), Webrazzi (AI ve girişim), DonanımHaber (mühendislik, ağırlık 0,7; otomobil ve telefon gürültüsü çok). Oyungezer'in pubDate'inde saat dilimi yok. Webrazzi'nin oyun kategorisi beslemesi Ocak'tan beri güncellenmiyor. Technopat 403 veriyor. ShiftDelete, Webtekno ve LOG gürültülü olduğu için alınmadı.
 - AI kaynakları: GitHub Trending (gayriresmî ayna, haberlerde tarih yok; tazelik çekilme zamanından), GitHub Changelog, Simon Willison, Hugging Face Blog (tüm arşivi veriyor, 36 saat filtresi eler), Latent Space. hnrss.org arama beslemesi 502 verdiği için alınmadı.
 
 ## Güvenlik
