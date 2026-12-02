@@ -3,10 +3,12 @@
 from __future__ import annotations
 
 import argparse
+import logging
 import sys
 from collections.abc import Sequence
 from datetime import UTC, datetime
 
+from app import logs
 from app.config import ConfigError, load_settings, load_sources
 from app.fetch.rss import FetchResult, fetch_all
 from app.fetch.verify import SourceReport, verify_sources
@@ -35,6 +37,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     preview.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
     preview.add_argument("--mode", choices=["panel", "compact"], help="açılış biçimi")
     args = parser.parse_args(argv)
+    logs.setup()
+    logging.getLogger("pigeon").info("Komut: %s", args.command)
 
     if args.command == "reset-today":
         from PySide6.QtCore import QSettings

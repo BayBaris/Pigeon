@@ -5,11 +5,12 @@ from __future__ import annotations
 import logging
 import sys
 import threading
+import time
 from collections.abc import Callable
 from dataclasses import replace
 from datetime import date, datetime, timedelta
 
-from PySide6.QtCore import QObject, QSettings, Qt, QTimer, QUrl, Signal
+from PySide6.QtCore import QObject, QSettings, Qt, QtMsgType, QTimer, QUrl, Signal, qInstallMessageHandler
 from PySide6.QtGui import QAction, QColor, QDesktopServices, QFont, QIcon, QPainter, QPixmap
 from PySide6.QtWidgets import QApplication, QMenu, QSystemTrayIcon
 
@@ -64,6 +65,7 @@ class Pigeon(QObject):
         self.today: tuple[date, Digest] | None = None
         self.config_error: str | None = None
         self.notify: Callable[[str], None] = lambda message: None
+        self.last_decision: Decision | None = None
 
         self.digest_ready.connect(self._on_ready)
         self.digest_failed.connect(self._on_failed)
@@ -87,6 +89,9 @@ class Pigeon(QObject):
             after_window=settings.after_window,
             fullscreen=self.fullscreen(),
         )
+        if decision is not self.last_decision:
+            log.info("Zamanlayıcı kararı: %s", decision.value)
+            self.last_decision = decision
         if decision is Decision.DEFER:
             self.state = replace(self.state, deferred_on=now.date())
         elif decision is Decision.SHOW:
@@ -115,16 +120,21 @@ class Pigeon(QObject):
         today = self.clock().date()
         self.state = replace(self.state, muted_on=today)
         self.store.setValue("muted_on", today.isoformat())
+        log.info("Bugünlük susturuldu")
 
     def start(self, trigger: Trigger) -> None:
         if self.busy:
             return
         self.busy = True
         now = self.clock()
+        log.info("Bülten hazırlanıyor (%s)", trigger)
 
         def job() -> None:
+            started = time.perf_counter()
             try:
-                self.digest_ready.emit(self.build(now, trigger == "refresh"), trigger)
+                digest = self.build(now, trigger == "refresh")
+                _log_digest(digest, time.perf_counter() - started)
+                self.digest_ready.emit(digest, trigger)
             except Exception as exc:
                 log.exception("Bülten kurulamadı")
                 self.digest_failed.emit(f"{type(exc).__name__}: {exc}", trigger)
@@ -246,6 +256,14 @@ class Pigeon(QObject):
         return settings
 
 
+def _log_digest(digest: Digest, seconds: float) -> None:
+    counts = ", ".join(f"{category} {len(rows)}" for category, rows in digest.sections.items())
+    log.info("Bülten hazır: %s (aday %d, %.1f sn)", counts, digest.candidates, seconds)
+    for result in digest.fetch_results:
+        if result.status == "error":
+            log.warning("Kaynak çekilemedi: %s (%s)", result.source_id, result.error)
+
+
 def _build_from_disk(now: datetime, fresh_only: bool) -> Digest:
     """Arka plan thread'inde çalışır; SQLite bağlantısı thread'ler arasında paylaşılmadığı için kendi bağlantısını açar."""
     with Database() as db:
@@ -278,8 +296,11 @@ def tray_icon() -> QIcon:
 def main() -> int:
     app = QApplication(sys.argv)
     if notify_running_instance():
+        log.info("Pigeon zaten çalışıyor; o kopyaya göster dendi")
         return 0
     app.setQuitOnLastWindowClosed(False)
+    qInstallMessageHandler(_qt_message)
+    log.info("Pigeon başladı")
 
     pigeon = Pigeon()
     server = InstanceServer(pigeon.show_now)
@@ -315,6 +336,12 @@ def main() -> int:
     QTimer.singleShot(0, pigeon.tick)
 
     code = app.exec()
+    log.info("Pigeon kapanıyor")
     server.close()
     pigeon.db.close()
     return code
+
+
+def _qt_message(mode: QtMsgType, context, message: str) -> None:
+    level = logging.DEBUG if mode in (QtMsgType.QtDebugMsg, QtMsgType.QtInfoMsg) else logging.WARNING
+    logging.getLogger("qt").log(level, message)

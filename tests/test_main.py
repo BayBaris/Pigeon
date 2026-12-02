@@ -315,3 +315,30 @@ def testReopenRemembersReadAndSaved(parts, monkeypatch):
     instance.popup.saved_list_requested.emit()
     assert [r.item_id for r, _ in instance.popup.saved_entries] == [row.item_id]
     close(instance)
+
+
+def testDecisionIsLoggedOnlyWhenItChanges(parts, caplog):
+    clock = Clock("10:58")
+    instance = pigeon(parts, clock)
+
+    with caplog.at_level("INFO", logger="app.main"):
+        instance.tick()
+        clock.set("10:59")
+        instance.tick()
+        clock.set("11:00")
+        instance.tick()
+
+    decisions = [r.getMessage() for r in caplog.records if r.getMessage().startswith("Zamanlayıcı")]
+    assert decisions == ["Zamanlayıcı kararı: wait", "Zamanlayıcı kararı: show"]
+    assert any(r.getMessage().startswith("Bülten hazır:") for r in caplog.records)
+    close(instance)
+
+
+def testFailingSourceIsLogged(parts, caplog):
+    parts[2].offline = True
+    instance = pigeon(parts, Clock("11:05"))
+
+    with caplog.at_level("WARNING", logger="app.main"):
+        instance.tick()
+
+    assert any("Kaynak çekilemedi: example" in r.getMessage() for r in caplog.records)

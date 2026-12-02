@@ -33,6 +33,7 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 - Pop-up iki biçimli: sekmeli panel (varsayılan) ve küçük bildirim; biri diğerine geçirilebilir, son biçim hatırlanır.
 - Liste alan başına sabit 6 haber; açılan haber soluklaşır ama yerinde kalır, ⊘ ile kaldırılanın yerine yenisi gelmez. Yeni haber isteyen "Yenile"ye basar: çekip bugün dahil hiç gösterilmemiş haberlerle listeyi yeniden kurar. Aynı gün pop-up yeniden açılınca bellekteki günün listesi anında gelir; liste yoksa pencere "Bülten hazırlanıyor…" diye açılır.
 - Geri bildirim: haberi açmak opened yazar ve başlığı soluklaştırır; ★ kaydeder, ikinci basış geri alır (kayıtlı ★ hep görünür, vurgu renginde); ⊘ not_interested. "Kaydedilenler" pop-up içinde açılır (Bugün, Bu hafta, Daha önce), uzun liste kaydırılır.
+- Günlük: `%LOCALAPPDATA%\Pigeon\logs\pigeon.log` (1 MB x 5, `app/logs.py`). Başlatma ve kapanış, zamanlayıcı kararı değişince, bülten süresi ve sayıları, hata veren kaynaklar, retry, yakalanmamış hatalar (thread'ler dahil) ve Qt uyarıları yazılır. Düzey `PIGEON_LOG_LEVEL`.
 - Kaynaklar paralel çekilir (6 istek), veritabanına sırayla yazılır. Deneme için `python -m app reset-today` bugünün otomatik gösterimini ve susturmayı unutturur.
 
 ## Yapı
