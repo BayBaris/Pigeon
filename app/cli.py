@@ -6,7 +6,7 @@ import argparse
 import logging
 import sys
 from collections.abc import Sequence
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 
 from app import logs
 from app.config import ConfigError, load_settings, load_sources
@@ -32,6 +32,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     run.add_argument("--dry-run", action="store_true", help="gösterimi kaydetmez")
     run.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
     commands.add_parser("reset-today", help="bugünün otomatik gösterimini ve susturmayı unutur (deneme için)")
+    evaluate = commands.add_parser("evaluate", help="gösterim ve geri bildirimden isabet raporu basar")
+    evaluate.add_argument("--days", type=int, default=7, help="kaç günlük kayıt (varsayılan 7)")
     commands.add_parser("tray", help="tepsi uygulamasını başlatır (oturum açılışında çalışan biçim)")
     preview = commands.add_parser("popup", help="günün listesini pop-up olarak önizler (kaydetmez)")
     preview.add_argument("--no-fetch", action="store_true", help="çekmeden, kayıtlı haberlerle çalışır")
@@ -47,6 +49,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             removed = db.forget_today(datetime.now(UTC))
         QSettings("Pigeon", "Pigeon").remove("muted_on")
         print(f"Bugünün {removed} otomatik gösterimi ve susturma kaydı silindi. Tepsi uygulamasını yeniden başlat.")
+        return 0
+
+    if args.command == "evaluate":
+        from app.evaluation import build_report, render
+
+        with Database() as db:
+            print(render(build_report(db, datetime.now(UTC) - timedelta(days=args.days))))
         return 0
 
     if args.command == "tray":

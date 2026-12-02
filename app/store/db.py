@@ -258,6 +258,55 @@ class Database:
         wanted = set(item_ids)
         return {item.id for item, _, _ in self.saved_items() if item.id in wanted}
 
+    def runs_since(self, since: datetime) -> list[tuple[str, datetime, list[int]]]:
+        """since'ten bu yana gösterimler: (trigger, shown_at, item_ids), eskiden yeniye."""
+        rows = self._conn.execute(
+            "SELECT trigger, shown_at, item_ids FROM runs WHERE shown_at >= ? ORDER BY shown_at, id",
+            (_to_text(since),),
+        )
+        return [(trigger, _from_text(shown_at), json.loads(ids)) for trigger, shown_at, ids in rows]
+
+    def feedback_since(self, since: datetime) -> list[tuple[int, FeedbackAction, datetime]]:
+        rows = self._conn.execute(
+            "SELECT item_id, action, created_at FROM feedback WHERE created_at >= ? ORDER BY created_at, id",
+            (_to_text(since),),
+        )
+        return [(item_id, action, _from_text(created_at)) for item_id, action, created_at in rows]
+
+    def items_by_ids(self, item_ids: Iterable[int]) -> dict[int, Item]:
+        ids = list(item_ids)
+        if not ids:
+            return {}
+        placeholders = ", ".join("?" * len(ids))
+        rows = self._conn.execute(f"SELECT * FROM items WHERE id IN ({placeholders})", ids)
+        return {row["id"]: _row_to_item(row) for row in rows}
+
+    def latest_classifications(self, item_ids: Iterable[int]) -> dict[int, Classification]:
+        """Her haberin en son yazılmış sınıflandırması, hangi sınıflandırıcıdan geldiğine bakmadan."""
+        ids = list(item_ids)
+        if not ids:
+            return {}
+        placeholders = ", ".join("?" * len(ids))
+        rows = self._conn.execute(
+            f"""
+            SELECT * FROM (
+                SELECT c.*, ROW_NUMBER() OVER (PARTITION BY item_id ORDER BY created_at DESC, id DESC) AS n
+                FROM classifications c WHERE item_id IN ({placeholders})
+            ) WHERE n = 1
+            """,
+            ids,
+        )
+        return {
+            row["item_id"]: Classification(
+                category=row["category"],
+                topics=tuple(json.loads(row["topics"])),
+                relevance=row["relevance"],
+                reasons=tuple(json.loads(row["reasons"])),
+                summary=row["summary"],
+            )
+            for row in rows
+        }
+
     def get_source_state(self, source_id: str) -> SourceState:
         row = self._conn.execute(
             "SELECT * FROM source_state WHERE source_id = ?", (source_id,)

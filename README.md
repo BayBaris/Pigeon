@@ -66,6 +66,7 @@ display_window: {start: "10:00", end: "11:00"}
 | `python -m app run --dry-run` | günün listesini konsola basar, gösterimi kaydetmez |
 | `python -m app popup` | günün listesini pop-up olarak önizler |
 | `python -m app tray` | tepsi uygulamasını başlatır |
+| `python -m app evaluate --days 7` | açılan, kaydedilen ve ⊘ oranlarıyla isabet raporu |
 
 Günlük dosyası: `%LOCALAPPDATA%\Pigeon\logs\pigeon.log`.
 

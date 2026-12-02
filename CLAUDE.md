@@ -40,7 +40,10 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 ```
 app/
   main.py            # tray, tek instance
-  cli.py             # python -m app: verify-sources, fetch (sonra run --dry-run)
+  cli.py             # python -m app: verify-sources, fetch, run, popup, tray, evaluate, reset-today
+  evaluation.py      # isabet raporu
+  logs.py            # dönen günlük dosyası
+  desktop.py         # tam ekran algılama, tek instance
   config.py          # yaml yükleyici ve doğrulama
   models.py          # FetchedEntry, Item
   scheduler.py       # pencere mantığı (saf fonksiyon, testli)
@@ -111,6 +114,9 @@ Güncel liste `config/sources.yaml`'dadır. Doğrulamada öğrenilenler:
 - Hacker News'te özet her zaman "Comments"; sınıflandırma yalnız başlığa dayanmalı.
 - Türkçe kaynaklar (2026-12-02): Merlin'in Kazanı ve Oyungezer (oyun), Webrazzi (AI ve girişim), DonanımHaber (mühendislik, ağırlık 0,7; otomobil ve telefon gürültüsü çok). Oyungezer'in pubDate'inde saat dilimi yok. Webrazzi'nin oyun kategorisi beslemesi Ocak'tan beri güncellenmiyor. Technopat 403 veriyor. ShiftDelete, Webtekno ve LOG gürültülü olduğu için alınmadı.
 - AI kaynakları: GitHub Trending (gayriresmî ayna, haberlerde tarih yok; tazelik çekilme zamanından), GitHub Changelog, Simon Willison, Hugging Face Blog (tüm arşivi veriyor, 36 saat filtresi eler), Latent Space. hnrss.org arama beslemesi 502 verdiği için alınmadı.
+
+## İsabet raporu
+`python -m app evaluate [--days 7]` ya da `scripts/evaluate.py` (`app/evaluation.py`). Dönemde gösterilen her haber bir kez sayılır; açılma, net kaydetme (son saved/unsaved) ve ⊘ oranları alan, kaynak, konu ve alaka dilimine göre verilir. Uyarılar: en az 5 kez gösterilip hiç açılmayan kaynak, en az 3 kez gösterilip yarısından fazlası ⊘ alan konu. Ayrıca ⊘ alan haberler ve 0,25'in altında puanlı ama açılan haberler (eksik terim adayları) listelenir.
 
 ## Güvenlik
 Besleme içeriği güvenilmez veridir: HTML'i temizle, yalnızca http/https linki aç. B'de haber metni prompt'a veri olarak verilir, çıktı JSON şemasıyla doğrulanır.
