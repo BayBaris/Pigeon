@@ -44,6 +44,14 @@ def testLateLoginCanShowWhenConfigured():
     assert at("14:00", after_window="show") == Decision.SHOW
 
 
+def testLateShowWaitsOutFullscreen():
+    assert at("14:00", after_window="show", fullscreen=True) == Decision.DEFER
+
+
+def testLateShowHappensOncePerDay():
+    assert at("14:00", DayState(TODAY), after_window="show") == Decision.DONE
+
+
 def testFullscreenDefersInsideWindow():
     assert at("11:10", fullscreen=True) == Decision.DEFER
 

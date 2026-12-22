@@ -16,7 +16,7 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 |---|---|
 | Gösterim penceresi | 13:00-14:00 |
 | Pencereden önce açılış | 13:00'te göster |
-| Pencereden sonra açılış | Pop-up yok, tepsi simgesinde bekle |
+| Pencereden sonra açılış | İlk açılışta göster (`after_window: tray` ile tepside bekler) |
 | Sıklık | Günde 1 otomatik gösterim; tepsiden her zaman açılabilir |
 | Hacim | Alan başına 6 haber |
 | Haber yaşı | Son 36 saat |

@@ -37,6 +37,7 @@ def testShippedConfigLoads():
     sources = load_sources(CONFIG_DIR)
 
     assert settings.window_start == time(13, 0)
+    assert settings.after_window == "show"
     assert settings.items_per_category == 6
     assert {s.category for s in sources} == {"game", "engineering", "ai"}
 

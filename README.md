@@ -18,7 +18,7 @@ Kendi günlük haber ihtiyacım için başladığım kişisel bir proje. Pigeon 
 - **17 kaynak:** GamesIndustry.biz, Game Developer, PC Gamer, IGN, Hacker News, Ars Technica, Phoronix, GitHub Trending, Hugging Face ve diğerleri; Türkçe tarafta Merlin'in Kazanı, Oyungezer, Webrazzi, DonanımHaber ve Türk Oyun Sektörü
 - **Kural tabanlı sınıflandırma:** başlık ve özetteki terimler kelime sınırıyla eşleşir; Türkçe kökler eklerle birlikte tanınır
 - **Tekrarsız liste:** farklı kaynaklardaki aynı olay tek satırda gösterilir, diğer kaynaklar "+3" olarak yazılır
-- **Doğru zamanda gösterim:** günde bir kez 13:00–14:00 arasında açılır, tam ekran bir oyun ya da sunum açıksa kapanana kadar bekler
+- **Doğru zamanda gösterim:** günde bir kez, 13:00'ten sonraki ilk fırsatta açılır; tam ekran bir oyun ya da sunum açıksa kapanana kadar bekler
 - **Geri bildirim:** okunan haber soluklaşır, ★ ile kaydedilir, ⊘ ile kaldırılır; bu tepkilerden isabet raporu çıkar
 - **Yerel ve hafif:** veriler bilgisayarında, SQLite'ta kalır; hesap ya da sunucu gerekmez
 
@@ -67,7 +67,7 @@ Kaldırma veritabanına ve günlüğe dokunmaz; ikisi de `%LOCALAPPDATA%\Pigeon`
 
 ## Kullanım
 
-- Bülten her gün 13:00–14:00 arasında bir kez açılır. Oturum bu saatten sonra açılırsa pop-up gelmez, Pigeon tepside bekler.
+- Bülten her gün 13:00'te bir kez açılır. Bilgisayar daha geç açılırsa bülten o zaman gelir. 14:00'ten sonra kendiliğinden gelmesini istemiyorsan `settings.local.yaml` dosyasına `after_window: tray` yaz; Pigeon tepside bekler.
 - Tepsi simgesine sol tıklamak bülteni her zaman açar. Sağ tık menüsünde Bülteni göster, Bugünlük sustur, Ayar klasörünü aç ve Çıkış vardır.
 - Bir habere tıklamak onu tarayıcıda açar. Üzerine gelince ★ kaydeder (ikinci basış geri alır), ⊘ listeden kaldırır.
 - Sağ üstteki düğme paneli küçük bildirim biçimine geçirir; son seçilen biçim hatırlanır.

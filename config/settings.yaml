@@ -7,8 +7,8 @@ display_window:
   start: "13:00"
   end: "14:00"
 
-# Oturum pencereden sonra açılırsa: tray (pop-up yok, tepside bekle) ya da show.
-after_window: tray
+# Oturum pencereden sonra açılırsa: show (ilk açılışta göster) ya da tray (pop-up yok, tepside bekle).
+after_window: show
 
 items_per_category: 6
 max_age_hours: 36
