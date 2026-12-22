@@ -6,7 +6,9 @@ import subprocess
 import sys
 import time
 import uuid
+from dataclasses import replace
 from datetime import UTC, datetime, timedelta, timezone
+from datetime import time as day_time
 
 import pytest
 from PySide6.QtCore import QSettings
@@ -24,6 +26,11 @@ from app.scheduler import Decision
 from app.store.db import Database, SourceState
 
 LOCAL = timezone(timedelta(hours=3))
+
+
+def window_settings():
+    """Depodaki varsayılan saat değişse de testler 11:00–12:00 penceresiyle çalışır."""
+    return replace(load_settings(include_local=False), window_start=day_time(11, 0), window_end=day_time(12, 0))
 
 
 @pytest.fixture(scope="module")
@@ -85,7 +92,7 @@ def pigeon(parts, clock: Clock, fullscreen: bool = False) -> Pigeon:
         background=lambda job: job(),
         database=db,
         settings_store=store,
-        load=lambda: load_settings(include_local=False),
+        load=window_settings,
     )
     instance.flags = flags
     return instance
@@ -220,7 +227,7 @@ def testFirstManualShowSaysItIsPreparing(parts):
     jobs = []
     instance = Pigeon(
         clock=Clock("09:00"), fullscreen=lambda: False, build=builder, background=jobs.append,
-        database=db, settings_store=store, load=lambda: load_settings(include_local=False),
+        database=db, settings_store=store, load=window_settings,
     )
 
     instance.show_now()

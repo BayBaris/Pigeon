@@ -14,8 +14,8 @@ Python 3.11+, PySide6, feedparser, httpx, PyYAML, sqlite3, pytest.
 ## Varsayılanlar (config'ten değiştirilebilir, ilk oturumda teyit et)
 | Ayar | Değer |
 |---|---|
-| Gösterim penceresi | 11:00-12:00 |
-| Pencereden önce açılış | 11:00'de göster |
+| Gösterim penceresi | 13:00-14:00 |
+| Pencereden önce açılış | 13:00'te göster |
 | Pencereden sonra açılış | Pop-up yok, tepsi simgesinde bekle |
 | Sıklık | Günde 1 otomatik gösterim; tepsiden her zaman açılabilir |
 | Hacim | Alan başına 6 haber |
@@ -104,6 +104,7 @@ Elenen haberler de saklanır. Sınıflandırmalar üzerine yazılmaz; A ve B ayn
   - Dışarıda: kripto ve borsa. Finans terimleri yalnız oyun bağlamında geçiyorsa haber kalır.
   - Film ve dizi haberleri oyun bağlamı (oyun, platform, şirket, motor terimi) ya da mühendislik/AI terimi yoksa elenir (`exclude.film_tv`).
 - Kaynak varsayılan kategorisi ipucudur, kesin karar değildir.
+- `needs_context: true` olan konu (oyunda `industry`: studio, yatırım, satın alma…) yalnız kaynak aynı alandaysa ya da aynı alanın başka bir konusu da eşleştiyse sayılır. Webrazzi'nin AI yatırım haberleri bu yüzden oyuna düşmüyordu; oyun kaynaklarında terim tek başına yeter.
 
 ## Kaynaklar (2026-12-01'de `python -m app verify-sources` ile doğrulandı)
 Güncel liste `config/sources.yaml`'dadır. Doğrulamada öğrenilenler:

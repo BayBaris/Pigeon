@@ -9,6 +9,8 @@
 # Puan: başlıkta geçen konu weight x title_weight, yalnız özette geçen konu weight x excerpt_weight
 # alır. Kaynağın alanı source_hint kadar puan ekler; en yüksek puanlı alan kazanır.
 # relevance = puan / (puan + relevance_scale).
+# needs_context: true olan konu yalnız kaynak aynı alandaysa ya da aynı alanın başka bir konusu da
+# eşleştiyse sayılır.
 
 scoring:
   title_weight: 3
@@ -32,7 +34,9 @@ categories:
               patch notes, remaster, remake, sequel, erken erişim*, çıkış tarih*, fragman*,
               ertelen*]
     industry:
+      # Sektör terimleri oyuna özgü değil (yatırım, studio); oyun dışı kaynakta oyun bağlamı gerekir.
       weight: 2.0
+      needs_context: true
       terms: [studio, game developer, game developers, publisher, layoffs, laid off, acquisition,
               acquires, acquired, merger, shut down, shutting down, closure, funding, investment,
               valuation, raises, IPO, revenue, earnings, union, insolvency, bankruptcy,

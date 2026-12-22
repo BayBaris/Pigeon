@@ -221,3 +221,51 @@ def testTurkishStemNeedsWordStart(turkish):
 
 def testEnglishTermsKeepEnglishCase(turkish):
     assert classify(turkish, "INTEL earnings", source="gamesite").category == "engineering"
+
+
+CONTEXTUAL = """\
+scoring: {title_weight: 3, excerpt_weight: 1, source_hint: 1.0, relevance_scale: 6}
+categories:
+  game:
+    industry: {weight: 2.0, needs_context: true, terms: [studio, yatırım*]}
+    general: {weight: 0.5, terms: [game, oyun*]}
+  engineering:
+    hardware: {weight: 1.5, terms: [GPU]}
+  ai:
+    general: {weight: 1.0, terms: [AI]}
+"""
+
+
+@pytest.fixture
+def contextual(tmp_path):
+    path = tmp_path / "interests.yaml"
+    path.write_text(CONTEXTUAL, encoding="utf-8")
+    return RulesClassifier(load_interests(path), SOURCES)
+
+
+def testBusinessTermAloneStaysWithSource(contextual):
+    result = classify(contextual, "Şirket 1,2 milyar dolar yatırım aldı", source="aisite")
+
+    assert result.category == "ai"
+    assert result.topics == ()
+
+
+def testBusinessTermCountsInGameSource(contextual):
+    result = classify(contextual, "Studio announces layoffs", source="gamesite")
+
+    assert result.topics == ("industry",)
+
+
+def testGameContextUnlocksBusinessTerm(contextual):
+    result = classify(contextual, "Oyun girişimi yatırım aldı", source="aisite")
+
+    assert result.category == "game"
+    assert set(result.topics) == {"industry", "general"}
+
+
+def testNeedsContextMustBeBoolean(tmp_path):
+    path = tmp_path / "interests.yaml"
+    path.write_text(CONTEXTUAL.replace("needs_context: true", "needs_context: evet"), encoding="utf-8")
+
+    with pytest.raises(ConfigError, match="needs_context"):
+        load_interests(path)

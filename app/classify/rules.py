@@ -15,7 +15,7 @@ from app.classify.base import Classification
 from app.config import CATEGORIES, CONFIG_DIR, Category, ConfigError, Settings, load_sources
 from app.models import Item
 
-ENGINE_VERSION = "3"
+ENGINE_VERSION = "4"
 CASE_SENSITIVE_MAX_LENGTH = 3
 
 
@@ -48,10 +48,13 @@ def turkish_lower(text: str) -> str:
 
 @dataclass(frozen=True)
 class Topic:
+    """needs_context: konu yalnız kaynak aynı alandaysa ya da aynı alanın başka bir konusu da eşleştiyse sayılır."""
+
     category: Category
     name: str
     weight: float
     terms: tuple[Term, ...]
+    needs_context: bool = False
 
 
 @dataclass(frozen=True)
@@ -94,7 +97,9 @@ class RulesClassifier:
     def _classify_one(self, item: Item) -> Classification:
         title = item.title
         excerpt = item.excerpt or ""
+        hint = self.source_categories.get(item.source_id)
         hits = [hit for topic in self.interests.topics if (hit := _first_hit(topic, title, excerpt))]
+        hits = [hit for hit in hits if _has_context(hit, hits, hint)]
 
         term_scores = {category: 0.0 for category in CATEGORIES}
         for hit in hits:
@@ -111,7 +116,6 @@ class RulesClassifier:
                 continue
             return Classification("irrelevant", (), 0.0, (f"dışlandı ({exclusion.name}): {matched}",))
 
-        hint = self.source_categories.get(item.source_id)
         scores = dict(term_scores)
         if hint is not None:
             scores[hint] += self.interests.source_hint
@@ -161,7 +165,8 @@ def load_interests(path: Path = CONFIG_DIR / "interests.yaml") -> Interests:
             spec = _mapping(spec, f"{category}.{name}")
             topics.append(
                 Topic(category, name, _positive(spec.get("weight"), f"{category}.{name}.weight"),
-                      _terms(spec.get("terms"), f"{category}.{name}"))
+                      _terms(spec.get("terms"), f"{category}.{name}"),
+                      _flag(spec.get("needs_context", False), f"{category}.{name}.needs_context"))
             )
 
     exclusions: list[Exclusion] = []
@@ -202,6 +207,18 @@ def _first_hit(topic: Topic, title: str, excerpt: str) -> _Hit | None:
         if term.found_in(excerpt):
             return _Hit(topic, term.text, False)
     return None
+
+
+def _has_context(hit: _Hit, hits: list[_Hit], hint: Category | None) -> bool:
+    if not hit.topic.needs_context or hint == hit.topic.category:
+        return True
+    return any(other.topic.category == hit.topic.category and not other.topic.needs_context for other in hits)
+
+
+def _flag(value: Any, where: str) -> bool:
+    if not isinstance(value, bool):
+        raise ConfigError(f"interests: {where} true ya da false olmalı")
+    return value
 
 
 def _mapping(value: Any, where: str) -> dict[str, Any]:

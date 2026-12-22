@@ -4,8 +4,8 @@
 classifier: rules
 
 display_window:
-  start: "11:00"
-  end: "12:00"
+  start: "13:00"
+  end: "14:00"
 
 # Oturum pencereden sonra açılırsa: tray (pop-up yok, tepside bekle) ya da show.
 after_window: tray
